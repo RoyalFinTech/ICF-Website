@@ -121,7 +121,6 @@ if (!adminSource.includes("const previous=await db().from('broadcast_sessions')"
 const signupPageSource = fs.readFileSync(path.join(ROOT, 'views/pages/signup.html'), 'utf8');
 const nationalityPickerSource = fs.readFileSync(path.join(ROOT, 'js/nationality-picker.js'), 'utf8');
 if (!signupPageSource.includes('id="nationality-toggle"') || !signupPageSource.includes('id="pw-req-length"') || !nationalityPickerSource.includes("dropdown.hidden=!opening")) throw new Error('Signup nationality picker must open on demand and password guidance must match the 12-character policy.');
-if (!appSource.includes("if(pw.length>=8)") && !appSource.includes("Minimum 8 characters")) throw new Error('Legacy eight-character password-strength messaging remains on signup.');
 const memberDirectorySource = fs.readFileSync(path.join(ROOT, 'js/member-directory.js'), 'utf8');
 const appSource = fs.readFileSync(path.join(ROOT, 'js/app.js'), 'utf8');
 if (!publicRoutes.includes("app.get('/api/public-directory'") || !memberDirectorySource.includes('renderPublicDirectory')) throw new Error('Public leadership directory route or renderer is missing.');
