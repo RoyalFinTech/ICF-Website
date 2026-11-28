@@ -13,7 +13,7 @@ function status(message,kind){
  if(message){statusTimer=setTimeout(function(){if(e)e.dataset.visible='false';statusTimer=0;},kind==='error'?5200:2300);}
 }
 function token(){return localStorage.getItem('icf_admin_token')||'';}
-async function request(path,method,body){var headers={'Authorization':'Bearer '+token()};if(body!==undefined)headers['Content-Type']='application/json';var r=await fetch('/api'+path,{method:method||'GET',headers:headers,body:body===undefined?undefined:JSON.stringify(body),cache:'no-store'});var d=await r.json().catch(function(){return {};});if(!r.ok)throw new Error(d.error||'Request failed ('+r.status+').');return d;}
+async function request(path,method,body){var headers={'Authorization':'Bearer '+token()};if(body!==undefined)headers['Content-Type']='application/json';var r=await fetch('/api'+path,{method:method||'GET',headers:headers,body:body===undefined?undefined:JSON.stringify(body),cache:'no-store'});var d=await r.json().catch(function(){return {};});if(!r.ok){var error=new Error(d.error||'Request failed ('+r.status+').');error.status=r.status;error.retryable=r.status===408||r.status===429||r.status>=500;throw error;}return d;}
 function fallbackLandscape(){try{if(screen.orientation&&screen.orientation.type)return screen.orientation.type.indexOf('landscape')===0;}catch(_e){}try{return window.matchMedia('(orientation: landscape)').matches;}catch(_e){}return window.innerWidth>window.innerHeight;}
 function physicalLandscape(){return sensorReady&&sensorLandscape!==null?sensorLandscape:fallbackLandscape();}
 function currentAngle(){if(sensorReady&&sensorAngle!==null)return sensorAngle;try{if(screen.orientation&&typeof screen.orientation.angle==='number')return ((screen.orientation.angle%360)+360)%360;}catch(_e){}if(typeof window.orientation==='number')return ((window.orientation%360)+360)%360;return 0;}
@@ -148,7 +148,7 @@ async function connect(){
   reconnectAttempts=0;keepAwake();startBrandingSync();status('Camera connected.','live');
  }catch(e){
   if(e.message==='ICF_WAITING_FOR_LIVE'&&retryCount<45){retryCount++;status('QR link recognised. Waiting for the operator to start the live service…','info');if(el('connect-phone'))el('connect-phone').textContent='Waiting for studio…';setTimeout(function(){if(!room&&!connecting)connect();},2500);}
-  else{if(room){try{await room.disconnect();}catch(_e){}room=null;publishedTrack=null;}status(e.message,'error');if(el('connect-phone')){el('connect-phone').disabled=false;el('connect-phone').textContent='Try connect again';}scheduleReconnect('Camera connection failed.');}
+  else{var retryable=!!(e&&(e.retryable||e instanceof TypeError||room));if(room){var failedRoom=room;room=null;try{await failedRoom.disconnect();}catch(_e){}publishedTrack=null;}status(e.message,'error');if(el('connect-phone')){el('connect-phone').disabled=false;el('connect-phone').textContent='Try connect again';}if(retryable)scheduleReconnect('Camera connection failed.');}
  }finally{connecting=false;}
 }
 async function flip(){
