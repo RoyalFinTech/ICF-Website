@@ -1002,8 +1002,16 @@ body.icf-admin-active #main { padding-top:0; }
 }
 
 /* Android-safe nationality picker: searchable HTML list, never a native select */
-#wrap-nationality .nationality-current{display:flex;align-items:center;min-height:42px;padding:8px 12px;margin-bottom:8px;border:1px solid var(--gold);border-radius:var(--radius-sm);background:var(--bg2);color:var(--text);font-weight:600}
-#wrap-nationality .nationality-dropdown{display:block!important;position:relative!important;inset:auto!important;min-width:0;width:100%;max-height:none;overflow:hidden;box-shadow:none}
+#wrap-nationality .nationality-current{display:flex;width:100%;align-items:center;justify-content:space-between;gap:12px;min-height:46px;padding:10px 13px;margin:0 0 8px;border:1px solid var(--border2);border-radius:var(--radius-sm);background:var(--bg2);color:var(--text);font:600 14px var(--font-b);text-align:left;cursor:pointer;transition:border-color .18s,box-shadow .18s}
+#wrap-nationality .nationality-current:hover,#wrap-nationality .nationality-current[aria-expanded="true"]{border-color:var(--gold);box-shadow:0 0 0 2px rgba(212,168,0,.1)}
+#wrap-nationality .nationality-chevron{color:var(--gold);transition:transform .18s}
+#wrap-nationality .nationality-current[aria-expanded="true"] .nationality-chevron{transform:rotate(180deg)}
+#wrap-nationality .nationality-dropdown{display:block!important;position:relative!important;inset:auto!important;min-width:0;width:100%;max-height:none;overflow:hidden;box-shadow:var(--shadow)}
+#wrap-nationality .nationality-dropdown[hidden]{display:none!important}
+#page-signup .password-requirements{display:flex;flex-wrap:wrap;gap:6px 14px;margin:7px 0 0;padding:0;list-style:none;color:var(--text-muted);font-size:11px}
+#page-signup .password-requirements li:before{content:"•";color:var(--gold);margin-right:6px}
+#page-signup .password-requirements li.met{color:var(--green)}
+#page-signup .password-requirements li.met:before{content:"✓"}
 #wrap-nationality .nationality-search-wrap{padding:8px;background:var(--bg-card);position:sticky;top:0;z-index:2}
 #wrap-nationality .nationality-search{display:block;width:100%;min-height:44px;box-sizing:border-box}
 #wrap-nationality .nationality-country-list{max-height:260px;overflow-y:auto;overscroll-behavior:contain;-webkit-overflow-scrolling:touch}
