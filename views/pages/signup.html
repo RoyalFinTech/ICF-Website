@@ -23,15 +23,17 @@
             <div class="form-group">
               <label class="form-label" data-i18n="nationality" for="dd-nationality-search">Nationality *</label><small class="form-hint">Search a country or territory by name, region or ISO code.</small>
               <div class="country-selector-wrap nationality-picker" id="wrap-nationality">
-                <div class="nationality-current" aria-live="polite"><span id="nat-display-nationality">🌍 Select your nationality</span></div>
-                <div class="country-dropdown nationality-dropdown" id="dd-nationality" style="display:block;position:relative;top:auto;left:auto;right:auto">
+                <button type="button" class="nationality-current" id="nationality-toggle" aria-expanded="false" aria-controls="dd-nationality">
+                  <span id="nat-display-nationality">🌍 Select your nationality</span><span class="nationality-chevron" aria-hidden="true">▾</span>
+                </button>
+                <div class="country-dropdown nationality-dropdown" id="dd-nationality" hidden>
                   <div class="nationality-search-wrap"><input class="form-input country-search-input nationality-search" type="search" id="dd-nationality-search" placeholder="Search country, territory or ISO code…" aria-label="Search nationality by country name or ISO code" autocomplete="off"/></div>
                   <div class="country-list nationality-country-list" id="list-nationality" role="listbox" aria-label="Countries and territories"></div>
                   <div class="nationality-search-status" id="nationality-search-status" role="status" aria-live="polite">Loading country catalogue…</div>
                 </div>
                 <input type="hidden" id="su-nationality-val" value=""/>
                 <input type="hidden" id="su-nationality-code" name="nationalityCode" value=""/>
-                <p class="form-hint nationality-picker-hint">Search above, then tap your country. Countries are grouped by region.</p>
+                <p class="form-hint nationality-picker-hint">Choose a country to open the searchable list, then select your nationality.</p>
               </div>
               <div class="form-error" id="err-nationality">Please select your nationality</div>
             </div>
@@ -68,7 +70,11 @@
               <label class="form-label">Password *</label>
               <input class="form-input" type="password" id="su-pass" placeholder="Create a password" minlength="12" autocomplete="new-password" oninput="checkPasswordStrength(this.value)" required/><button type="button" class="password-visibility-toggle" onclick="toggleIcfPassword('su-pass',this)" aria-pressed="false">Show</button>
               <div class="pw-strength"><div class="pw-strength-bar" id="pw-bar"></div></div>
-              <div class="form-hint" id="pw-hint">Use at least 12 characters. A longer unique passphrase is recommended.</div>
+              <div class="form-hint" id="pw-hint">Use at least 12 characters. No special symbol is mandatory. A unique passphrase is recommended.</div>
+              <ul class="password-requirements" aria-label="Password requirements">
+                <li id="pw-req-length">At least 12 characters</li>
+                <li id="pw-req-match">Enter the same password in Confirm Password</li>
+              </ul>
               <div class="form-error" id="err-pass">Password must be at least 12 characters</div>
             </div>
             <div class="form-group">
