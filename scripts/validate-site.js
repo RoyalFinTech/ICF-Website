@@ -118,6 +118,10 @@ const publicRoutes = fs.readFileSync(path.join(ROOT, 'routes/public.js'), 'utf8'
 if (!publicRoutes.includes(".not('started_at','is',null)") || !publicRoutes.includes("r.data.status!=='live'||r.data.ended_at")) throw new Error('Public broadcast status must be based on the latest started service, including ended sessions.');
 if (!adminSource.includes("const previous=await db().from('broadcast_sessions')") || !adminSource.includes("Previous broadcast room cleanup failed")) throw new Error('Starting a new broadcast must close abandoned older live sessions.');
 
+const signupHtml = fs.readFileSync(path.join(ROOT, 'views/pages/signup.html'), 'utf8');
+const nationalityPickerSource = fs.readFileSync(path.join(ROOT, 'js/nationality-picker.js'), 'utf8');
+if (!signupHtml.includes('id="nationality-toggle"') || !signupHtml.includes('id="pw-req-length"') || !nationalityPickerSource.includes("dropdown.hidden=!opening")) throw new Error('Signup nationality picker must open on demand and password guidance must match the 12-character policy.');
+if (!appSource.includes("if(pw.length>=8)") && !appSource.includes("Minimum 8 characters")) throw new Error('Legacy eight-character password-strength messaging remains on signup.');
 const memberDirectorySource = fs.readFileSync(path.join(ROOT, 'js/member-directory.js'), 'utf8');
 const appSource = fs.readFileSync(path.join(ROOT, 'js/app.js'), 'utf8');
 if (!publicRoutes.includes("app.get('/api/public-directory'") || !memberDirectorySource.includes('renderPublicDirectory')) throw new Error('Public leadership directory route or renderer is missing.');
