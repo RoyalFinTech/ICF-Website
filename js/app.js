@@ -1088,18 +1088,18 @@ function checkPasswordStrength(pw){
   const bar=document.getElementById('pw-bar');
   const hint=document.getElementById('pw-hint');
   if(!bar||!hint)return;
-  let score=0;
-  if(pw.length>=8)score++;
-  if(/[A-Z]/.test(pw))score++;
-  if(/[0-9]/.test(pw))score++;
-  if(/[^A-Za-z0-9]/.test(pw))score++;
-  const pcts=[0,25,50,75,100];
-  const colors=['','#ef4444','#f59e0b','#3b82f6','#16a34a'];
-  const labels=['','Weak','Fair','Good','Strong'];
-  bar.style.width=pcts[score]+'%';
-  bar.style.background=colors[score]||'transparent';
-  hint.textContent=score?labels[score]+' password':'Minimum 8 characters';
-  hint.style.color=colors[score]||'var(--text-muted)';
+  const valid=pw.length>=12&&pw.length<=200;
+  const pcts=valid?100:Math.min(90,Math.round(pw.length/12*90));
+  const color=valid?'#16a34a':pw.length>=8?'#f59e0b':'#ef4444';
+  bar.style.width=pcts+'%';
+  bar.style.background=pw.length?color:'transparent';
+  hint.textContent=valid?'Password length requirement met':(12-pw.length)+' more character'+(12-pw.length===1?'':'s')+' needed · minimum 12';
+  hint.style.color=pw.length?color:'var(--text-muted)';
+  const lengthReq=document.getElementById('pw-req-length');
+  if(lengthReq)lengthReq.classList.toggle('met',valid);
+  const confirm=document.getElementById('su-confirm');
+  const matchReq=document.getElementById('pw-req-match');
+  if(matchReq)matchReq.classList.toggle('met',!!confirm&&!!pw&&confirm.value===pw);
 }
 
 /* ── Sign Up ── */
@@ -1125,6 +1125,7 @@ function submitSignup(){
   const confirm=(document.getElementById('su-confirm')||{value:''}).value;
   const errConf=document.getElementById('err-confirm');
   const passOk=pass&&confirm===pass;
+  const matchReq=document.getElementById('pw-req-match');if(matchReq)matchReq.classList.toggle('met',!!passOk);
   if(errConf)errConf.style.display=passOk?'none':'block';
   if(!passOk)valid=false;
   const agree=(document.getElementById('su-agree')||{checked:false}).checked;
