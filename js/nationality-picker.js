@@ -52,6 +52,7 @@
     codeInput.value = country.code;
     nameInput.value = country.name;
     if (display) display.textContent = country.flag + ' ' + country.name;
+    var dropdown=document.getElementById('dd-nationality'),toggle=document.getElementById('nationality-toggle');if(dropdown)dropdown.hidden=true;if(toggle)toggle.setAttribute('aria-expanded','false');
     if (wrap) wrap.setAttribute('data-selected-country', country.code);
     document.querySelectorAll('#list-nationality .country-item[aria-selected="true"]').forEach(function (item) {
       item.removeAttribute('aria-selected');
@@ -100,10 +101,13 @@
     list.setAttribute('aria-label', matches.length + ' matching countries and territories');
   }
   function init() {
+    var toggle = document.getElementById('nationality-toggle');
+    var dropdown = document.getElementById('dd-nationality');
     var wrap = document.getElementById('wrap-nationality');
     var search = document.getElementById('dd-nationality-search');
     var list = document.getElementById('list-nationality');
     if (!wrap || !search || !list || !window.ICFCountryData) return;
+    if (toggle && !toggle.dataset.bound) { toggle.dataset.bound='1'; toggle.addEventListener('click',function(){var opening=dropdown.hidden;dropdown.hidden=!opening;toggle.setAttribute('aria-expanded',opening?'true':'false');if(opening){render(search.value);window.setTimeout(function(){search.focus();},40);}});document.addEventListener('click',function(event){if(!wrap.contains(event.target)&&!dropdown.hidden){dropdown.hidden=true;toggle.setAttribute('aria-expanded','false');}});document.addEventListener('keydown',function(event){if(event.key==='Escape'&&!dropdown.hidden){dropdown.hidden=true;toggle.setAttribute('aria-expanded','false');toggle.focus();}}); }
     allCountries = window.ICFCountryData.getAll();
     phoneCountries = window.ICFCountryData.getPhoneCountries();
     if (!allCountries.length) {
@@ -137,6 +141,7 @@
       window.addEventListener('icf:page-changed', function (event) {
         if (event.detail && event.detail.page === 'signup') {
           if (!list.children.length) render(search.value);
+    if(dropdown){dropdown.hidden=true;if(toggle)toggle.setAttribute('aria-expanded','false');}
         }
       });
     }
