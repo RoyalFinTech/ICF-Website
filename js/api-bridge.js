@@ -218,6 +218,7 @@
   request('/auth/member-login',{method:'POST',body:{email:email,password:password}}).then(function (result) {
     localStorage.setItem('icf_member_token',result.access_token);
     localStorage.setItem('icf_member_token_expires_at',String(result.expires_at||''));
+    if(result.refresh_token)localStorage.setItem('icf_member_refresh_token',result.refresh_token);
     localStorage.setItem('icf_member_user',JSON.stringify(result.user || {}));
     var pass=document.getElementById('login-pass');if(pass)pass.value='';
     if (typeof toast === 'function') toast('Welcome back','Your ICF member account is ready.','success');
@@ -230,7 +231,7 @@
   });
 };
 window.doMemberLogout = function () {
-  ['icf_member_token','icf_member_token_expires_at','icf_member_user'].forEach(function(key){localStorage.removeItem(key);});
+  ['icf_member_token','icf_member_token_expires_at','icf_member_refresh_token','icf_member_user'].forEach(function(key){localStorage.removeItem(key);});
   if(typeof toast==='function')toast('Signed out','You have safely signed out of your member account.','success');
   if(typeof navigate==='function')navigate('login');
 };
