@@ -305,11 +305,24 @@ function normalizedLiveKitUrl(){var raw=String(process.env.LIVEKIT_URL||'').trim
       if(r.error)throw r.error;if(!r.data)return fail(res,404,'Broadcast session not found.');res.json({updated:true,presentationConfig:config});
     }catch(e){console.error('Broadcast presentation update failed:',e.message);fail(res,503,'Could not update the broadcast presentation.');}
   });
-  app.get('/api/admin/broadcast/recording-readiness',requireAdmin,function(req,res){
-    const storageConfigured=!!b2RecordingConfig();
+  app.get('/api/admin/broadcast/recording-readiness',requireAdmin,async function(req,res){
+    const b2=b2RecordingConfig();
+    const storageConfigured=!!b2;
     const liveKitConfigured=!!(process.env.LIVEKIT_URL&&process.env.LIVEKIT_API_KEY&&process.env.LIVEKIT_API_SECRET);
+    let storageReachable=false,storageError=null;
+    if(b2){
+      try{
+        const {S3Client,HeadBucketCommand}=require('@aws-sdk/client-s3');
+        const client=new S3Client({region:b2.region,endpoint:b2.endpoint,forcePathStyle:b2.force_path_style,credentials:{accessKeyId:b2.access_key,secretAccessKey:b2.secret},maxAttempts:2});
+        await client.send(new HeadBucketCommand({Bucket:b2.bucket}));
+        storageReachable=true;
+      }catch(error){
+        storageError=String(error&&error.name||'Storage connection failed').slice(0,100);
+        console.error('B2 recording readiness check failed:',storageError);
+      }
+    }
     res.set('Cache-Control','no-store');
-    res.json({ready:storageConfigured&&liveKitConfigured,storageConfigured:storageConfigured,liveKitConfigured:liveKitConfigured});
+    res.json({ready:storageConfigured&&storageReachable&&liveKitConfigured,storageConfigured:storageConfigured,storageReachable:storageReachable,storageError:storageError,liveKitConfigured:liveKitConfigured});
   });
   app.get('/api/admin/broadcast/recordings',requireStorage,requireAdmin,async function(req,res){
     try{
@@ -415,7 +428,7 @@ function normalizedLiveKitUrl(){var raw=String(process.env.LIVEKIT_URL||'').trim
       const b2=b2RecordingConfig();
       if(!b2)throw new Error('Backblaze recording storage is no longer configured.');
       const {S3Client,HeadObjectCommand}=require('@aws-sdk/client-s3');
-      const storageClient=new S3Client({region:b2.region,endpoint:b2.endpoint,forcePathStyle:true,credentials:{accessKeyId:b2.access_key,secretAccessKey:b2.secret}});
+      const storageClient=new S3Client({region:b2.region,endpoint:b2.endpoint,forcePathStyle:b2.force_path_style,credentials:{accessKeyId:b2.access_key,secretAccessKey:b2.secret}});
       let head=null,lastStorageError=null;
       for(let attempt=0;attempt<4;attempt++){
         try{head=await storageClient.send(new HeadObjectCommand({Bucket:row.storage_bucket,Key:row.storage_path}));break;}
