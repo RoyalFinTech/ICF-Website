@@ -50,6 +50,25 @@ module.exports = function registerPublicRoutes(app, deps) {
     cb(null,true);
   }});
 
+  // Public live status is the single source of truth for all Watch Live controls.
+  // Return only an explicitly public session that is still marked live.
+  app.get('/api/public/live', requireStorage, async function (req,res) {
+    res.set('Cache-Control','no-store, no-cache, must-revalidate, proxy-revalidate');
+    res.set('Pragma','no-cache');
+    try {
+      const result = await db().from('broadcast_sessions')
+        .select('id,slug,title,description,status,is_public,started_at,logo_url,logo_position,overlay_text,scripture_reference,scripture_text,presentation_config')
+        .eq('status','live').eq('is_public',true)
+        .order('started_at',{ascending:false}).limit(1).maybeSingle();
+      if (result.error) throw result.error;
+      if (!result.data || !result.data.slug) return res.status(200).json({live:false,session:null});
+      return res.status(200).json({live:true,session:result.data});
+    } catch (error) {
+      console.error('Public live status read failed:',error.message);
+      return fail(res,503,'Live broadcast status is temporarily unavailable.');
+    }
+  });
+
   app.get('/api/public-data', requireStorage, async function (req,res) {
     try {
       const data = {};
