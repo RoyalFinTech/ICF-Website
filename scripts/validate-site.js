@@ -8,7 +8,7 @@ const checkedIn = fs.readFileSync(path.join(ROOT, 'index.html'), 'utf8');
 if (html !== checkedIn) throw new Error('index.html is stale. Run npm run build:site and commit the generated file.');
 const requiredPages = ['home','about','services','events','prayers','baptisms','contact','login','signup','admin-login','admin-portal','sermons','gallery','announcements','membership','workers','member-profile','password-reset','email-confirmed'];
 for (const page of requiredPages) if (!html.includes('id="page-' + page + '"')) throw new Error('Missing page: ' + page);
-for (const asset of ['favicon.png','css/site.css','js/hero-slider.js','js/splash.js','js/app.js','js/admin-modules.js','js/api-bridge.js','js/ui-repair.js','js/country-data.js','js/nationality-picker.js','js/member-directory.js','js/worship-studio.js','js/worship-viewer.js','live.html','camera.html','js/camera-join.js','js/live-status.js','icf-logo-transparent.png','church-worship-service.jpg','church-mummy-prayer.jpg','church-baptism-group.jpg','membership-statement.pdf','workers-manual.pdf']) {
+for (const asset of ['favicon.png','css/site.css','js/hero-slider.js','js/splash.js','js/app.js','js/admin-modules.js','js/api-bridge.js','js/ui-repair.js','js/country-data.js','js/nationality-picker.js','js/member-directory.js','js/worship-studio.js','js/worship-viewer.js','live.html','congregation-output.html','camera.html','js/camera-join.js','js/live-status.js','icf-logo-transparent.png','church-worship-service.jpg','church-mummy-prayer.jpg','church-baptism-group.jpg','membership-statement.pdf','workers-manual.pdf']) {
   if (!fs.existsSync(path.join(ROOT, asset))) throw new Error('Missing homepage asset: ' + asset);
 }
 
@@ -21,6 +21,8 @@ for (const [name, source] of [['phone camera client',cameraClientSource],['worsh
 }
 const cameraPage = fs.readFileSync(path.join(ROOT, 'camera.html'), 'utf8');
 const livePage = fs.readFileSync(path.join(ROOT, 'live.html'), 'utf8');
+const congregationOutput = fs.readFileSync(path.join(ROOT, 'congregation-output.html'), 'utf8');
+if (!worshipStudioSource.includes('PREVIEW · OPERATOR ONLY') || !worshipStudioSource.includes('PROGRAM · WHAT VIEWERS SEE') || !worshipStudioSource.includes('ws-open-display') || !congregationOutput.includes("searchParams.set('monitor','1')") || !congregationOutput.includes('requestFullscreen')) throw new Error('Dual-screen Studio and HDMI congregation output are incomplete.');
 if (!cameraPage.includes('id="phone-preview"') || !cameraPage.includes('id="camera-drawer"') || !cameraPage.includes('id="login-phone"') || !cameraPage.includes('viewport-fit=cover')) throw new Error('The full-screen phone camera interface or sign-in drawer is incomplete.');
 if (!cameraClientSource.includes("window.addEventListener('storage'") || !cameraClientSource.includes("window.open(loginUrl") || !cameraClientSource.includes("credentials.trackName")) throw new Error('Phone QR sign-in and automatic remote camera pairing are incomplete.');
 if (!worshipStudioSource.includes('ws-phone-qr-image') || !worshipStudioSource.includes('refreshRemoteRoster') || !worshipStudioSource.includes('addRemoteCamera') || !worshipStudioSource.includes("value='remote:'")) throw new Error('Studio QR pairing and remote camera roster are incomplete.');
