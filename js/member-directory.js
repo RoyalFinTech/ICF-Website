@@ -1,21 +1,24 @@
 (function(){
 'use strict';
 function esc(v){return String(v||'').replace(/[&<>"']/g,function(c){return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c];});}
-function api(path,options){
- options=options||{};
- var token=localStorage.getItem('icf_member_token')||'',expiryRaw=localStorage.getItem('icf_member_token_expires_at')||'',expiry=Number(expiryRaw);
- if(expiryRaw&&Number.isFinite(expiry)&&expiry>0&&Date.now()/1000>=expiry){
-  ['icf_member_token','icf_member_token_expires_at','icf_member_user'].forEach(function(k){localStorage.removeItem(k);});
-  return Promise.reject(new Error('Your member session expired. Please sign in again.'));
- }
- options.headers=Object.assign({},options.headers||{},{Authorization:'Bearer '+token});
- return fetch('/api'+path,options).then(function(r){return r.json().then(function(d){
-  if(!r.ok){
-   if(r.status===401){['icf_member_token','icf_member_token_expires_at','icf_member_user'].forEach(function(k){localStorage.removeItem(k);});}
-   throw new Error(d.error||'Request failed');
-  }
-  return d;
- });});
+function clearMemberSession(){['icf_member_token','icf_member_token_expires_at','icf_member_refresh_token','icf_member_user'].forEach(function(k){localStorage.removeItem(k);});}
+function refreshMemberSession(){
+ var refreshToken=localStorage.getItem('icf_member_refresh_token')||'';
+ if(!refreshToken)return Promise.reject(new Error('Your member session expired. Please sign in again.'));
+ return fetch('/api/auth/member-refresh',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({refreshToken:refreshToken})}).then(function(r){return r.json().then(function(d){if(!r.ok)throw new Error(d.error||'Your session expired.');return d;});}).then(function(d){
+  localStorage.setItem('icf_member_token',d.access_token);localStorage.setItem('icf_member_refresh_token',d.refresh_token||refreshToken);localStorage.setItem('icf_member_token_expires_at',String(d.expires_at||''));if(d.user)localStorage.setItem('icf_member_user',JSON.stringify(d.user));return d.access_token;
+ }).catch(function(e){clearMemberSession();throw e;});
+}
+function api(path,options,retried){
+ options=options||{};var token=localStorage.getItem('icf_member_token')||'',expiry=Number(localStorage.getItem('icf_member_token_expires_at')||0);
+ var ready=expiry>0&&Date.now()/1000>=expiry-90?refreshMemberSession():Promise.resolve(token);
+ return ready.then(function(activeToken){
+  var requestOptions=Object.assign({},options,{headers:Object.assign({},options.headers||{},{Authorization:'Bearer '+activeToken})});
+  return fetch('/api'+path,requestOptions).then(function(r){return r.json().then(function(d){
+   if(!r.ok){if(r.status===401&&!retried)return refreshMemberSession().then(function(){return api(path,options,true);});if(r.status===401)clearMemberSession();throw new Error(d.error||'Request failed');}
+   return d;
+  });});
+ });
 }
 window.renderMemberProfile=function(){
  var host=document.getElementById('member-profile-content');if(!host)return;
