@@ -1131,3 +1131,18 @@ body.icf-admin-active #main { padding-top:0; }
 
 /* Operator dual-monitor layout: private preview beside the actual public programme */
 .ws-monitor-pair{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;align-items:start;width:100%;margin-bottom:12px}.ws-monitor-card{min-width:0;border:1px solid var(--border2);border-radius:12px;background:var(--bg-card);overflow:hidden}.ws-monitor-card>header{padding:9px 11px;background:var(--bg-card2);color:var(--gold);font-size:10px;font-weight:900;letter-spacing:.09em}.ws-monitor-card .worship-preview-frame{border:0;border-radius:0;aspect-ratio:16/9}.ws-program-frame{position:relative;aspect-ratio:16/9;background:#020617;overflow:hidden}.ws-program-frame iframe{display:none;width:100%;height:100%;border:0;background:#071329}.ws-program-placeholder{position:absolute;inset:0;display:grid;place-items:center;padding:14px;text-align:center;color:#cbd5e1;font-size:12px;background:radial-gradient(ellipse at 50% 0%,#152b4b,#020817 72%)}@media(max-width:560px){.ws-monitor-pair{grid-template-columns:minmax(0,1fr);gap:12px}.ws-monitor-card .worship-preview-frame,.ws-program-frame{aspect-ratio:16/9}}
+
+/* Broadcast control-room monitors and external HDMI congregation output */
+.ws-monitor-pair{display:grid!important;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px;width:100%;align-items:start;margin:0 0 18px}
+.ws-monitor-card{min-width:0;display:flex;flex-direction:column;border:1px solid var(--border);border-radius:14px;overflow:hidden;background:var(--bg-card);box-shadow:0 8px 24px rgba(2,8,23,.08)}
+.ws-monitor-card>header{display:flex;justify-content:space-between;align-items:center;gap:8px;min-height:42px;padding:10px 13px;background:var(--bg-card2);color:var(--text);font-size:11px;font-weight:900;letter-spacing:.07em}
+.ws-monitor-card:first-child>header{border-left:4px solid #d69e22}.ws-program-card>header{border-left:4px solid #16a34a}
+.ws-program-live-indicator{font-size:9px;color:var(--text-muted);letter-spacing:.05em}
+.ws-monitor-card .worship-preview-frame,.ws-program-frame{width:100%;aspect-ratio:16/9;min-height:190px;border:0;border-radius:0}
+.ws-program-frame{position:relative;overflow:hidden;background:#020617}
+.ws-program-frame iframe{display:none;position:absolute;inset:0;width:100%;height:100%;border:0;background:#071329}
+.ws-program-placeholder{position:absolute;inset:0;display:flex;flex-direction:column;justify-content:center;align-items:center;gap:10px;padding:22px;text-align:center;color:#dbeafe;background:radial-gradient(ellipse at 50% 0%,#18345b,#020817 72%)}
+.ws-program-placeholder strong{font-size:clamp(15px,2vw,22px);letter-spacing:.12em;color:#fff}.ws-program-placeholder span{max-width:360px;font-size:12px;line-height:1.6;color:#b9c8dc}
+.ws-program-card>footer{display:flex;flex-wrap:wrap;gap:8px;padding:10px 12px;background:var(--bg-card2)}
+.ws-program-card>footer button{flex:1 1 auto}
+@media(max-width:760px){.ws-monitor-pair{grid-template-columns:minmax(0,1fr)!important;gap:12px}.ws-monitor-card .worship-preview-frame,.ws-program-frame{min-height:0;aspect-ratio:16/9}}
