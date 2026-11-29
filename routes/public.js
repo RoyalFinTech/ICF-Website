@@ -35,7 +35,7 @@ module.exports = function registerPublicRoutes(app, deps) {
     return {id:member.id,name:member.name,email:member.email,phone:member.phone,address:member.address,
       nationality:member.nationality,nationalityCode:member.nationalityCode||'',bio:member.bio||'',avatarUrl:await signedAvatarUrl(member),
       emailVerified:member.emailVerified===true,emailVerificationStatus:member.emailVerificationStatus||'unknown',
-      publicProfileConsent:member.publicProfileConsent===true,status:member.status,roles:Array.isArray(member.roles)?member.roles:[],joinedAt:member.joinedAt};
+      publicProfileConsent:member.publicProfileConsent===true,directoryVisible:member.directoryVisible===true,status:member.status,roles:Array.isArray(member.roles)?member.roles:[],joinedAt:member.joinedAt};
   }
   function imageSignature(buffer,mime) {
     if (!Buffer.isBuffer(buffer)) return false;
@@ -98,7 +98,7 @@ module.exports = function registerPublicRoutes(app, deps) {
       if(body.phone!==undefined){const value=String(body.phone||'').trim();if(value.length<6||value.length>50)return fail(res,400,'Enter a valid phone number.');member.phone=value;}
       if(body.address!==undefined){const value=String(body.address||'').trim();if(value.length<3||value.length>500)return fail(res,400,'Enter a valid address.');member.address=value;}
       if(body.bio!==undefined)member.bio=String(body.bio||'').trim().slice(0,500);
-      if(body.publicProfileConsent!==undefined)member.publicProfileConsent=body.publicProfileConsent===true;
+      if(body.publicProfileConsent!==undefined){member.publicProfileConsent=body.publicProfileConsent===true;member.directoryVisible=member.publicProfileConsent;}
       // Membership status, roles, approval and Auth identity are admin-controlled.
       await saveMember(member);res.json({member:await profileView(member)});
     }catch(error){console.error('Member profile update failed:',error.message);fail(res,503,'Could not save your member profile.');}
