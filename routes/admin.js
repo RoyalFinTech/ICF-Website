@@ -343,14 +343,13 @@ function normalizedLiveKitUrl(){var raw=String(process.env.LIVEKIT_URL||'').trim
       if(found.data.status!=='completed')return fail(res,409,'This recording is not ready to download.');
       const b2=b2RecordingConfig();if(!b2)return fail(res,503,'Cloud recording storage is not configured.');
       const {S3Client,GetObjectCommand}=require('@aws-sdk/client-s3');
+      const {getSignedUrl}=require('@aws-sdk/s3-request-presigner');
       const client=new S3Client({region:b2.region,endpoint:b2.endpoint,forcePathStyle:b2.force_path_style,credentials:{accessKeyId:b2.access_key,secretAccessKey:b2.secret}});
-      const object=await client.send(new GetObjectCommand({Bucket:found.data.storage_bucket,Key:found.data.storage_path}));
       const filename=String(found.data.storage_path.split('/').pop()||'icf-service.mp4').replace(/[^a-zA-Z0-9._-]/g,'_');
-      res.set('Content-Type',found.data.mime_type||'video/mp4');
-      res.set('Content-Disposition','attachment; filename="'+filename+'"');
-      if(object.ContentLength)res.set('Content-Length',String(object.ContentLength));
-      object.Body.on('error',function(e){console.error('Cloud recording download stream failed:',e.message);if(!res.headersSent)res.status(502).end('Recording download failed.');else res.destroy(e);});
-      object.Body.pipe(res);
+      const command=new GetObjectCommand({Bucket:found.data.storage_bucket,Key:found.data.storage_path,ResponseContentType:found.data.mime_type||'video/mp4',ResponseContentDisposition:'attachment; filename="'+filename+'"'});
+      const url=await getSignedUrl(client,command,{expiresIn:3600});
+      res.set('Cache-Control','no-store, private');
+      res.json({url:url,filename:filename,expiresIn:3600});
     }catch(e){console.error('Cloud recording download failed:',e.message);if(!res.headersSent)fail(res,503,'Could not download this recording from private cloud storage.');}
   });
   app.get('/api/admin/broadcast/sessions/:id/recordings',requireStorage,requireAdmin,async function(req,res){
