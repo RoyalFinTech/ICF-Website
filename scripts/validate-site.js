@@ -29,6 +29,7 @@ if (!livePage.includes('id="live-remote-cameras"')) throw new Error('Public live
 if (!broadcastRoutesSource.includes("trackName:'icf-camera-'+cameraId+'::'") || !broadcastRoutesSource.includes("canSubscribe:canSubscribe!==false")) throw new Error('Server camera identities or scoped publish-only permissions are incomplete.');
 const stylesSource = fs.readFileSync(path.join(ROOT, 'css/site.css'), 'utf8');
 if (!worshipStudioSource.includes('ws-program-iframe') || !worshipStudioSource.includes('ws-monitor-pair') || !stylesSource.includes('.ws-monitor-pair')) throw new Error('Operator preview and live programme monitor are incomplete.');
+if (!adminRoutesSource.includes("/api/admin/broadcast/monitor-token") || !adminRoutesSource.includes("'icf-monitor-'" ) || !worshipViewerSource.includes("endpoint='/api/admin/broadcast/monitor-token'")) throw new Error('Private operator programme monitor must use an authenticated subscribe-only token.');
 const livePlayerSource = livePage;
 const phoneOrientationFeatures = ['screen.orientation','orientationchange','captureStream(24)','currentAngle','deviceorientation','videoEncoding:{maxBitrate:1800000'];
 if (phoneOrientationFeatures.some(function (feature) { return !cameraClientSource.includes(feature); })) throw new Error('Phone camera landscape compositor or HD publish settings are incomplete.');
