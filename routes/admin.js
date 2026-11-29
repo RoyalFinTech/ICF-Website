@@ -169,6 +169,28 @@ function normalizedLiveKitUrl(){var raw=String(process.env.LIVEKIT_URL||'').trim
       res.status(201).json({session:saved.data,shareUrl:'/live.html?slug='+encodeURIComponent(slug)});
     }catch(e){console.error('Broadcast draft save failed:',e.message);fail(res,503,'Could not save broadcast setup.');}
   });
+  app.get('/api/admin/broadcast/monitor',requireStorage,requireAdmin,async function(req,res){
+    try{
+      const slug=String(req.query.slug||'').trim();
+      if(!slug)return fail(res,400,'Broadcast link is incomplete.');
+      const r=await db().from('broadcast_sessions').select('id,slug,room_name,status,title,description,logo_url,logo_position,overlay_text,scripture_reference,scripture_text,presentation_config').eq('slug',slug).maybeSingle();
+      if(r.error)throw r.error;
+      if(!r.data||!['preparing','live'].includes(r.data.status))return fail(res,404,'This broadcast is not active.');
+      res.set('Cache-Control','no-store');
+      res.json({live:r.data.status==='live',session:r.data});
+    }catch(e){console.error('Private programme monitor status failed:',e.message);fail(res,503,'Could not load the private programme monitor.');}
+  });
+  app.post('/api/admin/broadcast/monitor-token',requireStorage,requireAdmin,async function(req,res){
+    try{
+      const slug=String((req.body||{}).slug||'').trim();
+      if(!slug)return fail(res,400,'Broadcast link is incomplete.');
+      const r=await db().from('broadcast_sessions').select('room_name,status').eq('slug',slug).maybeSingle();
+      if(r.error)throw r.error;
+      if(!r.data||!['preparing','live'].includes(r.data.status))return fail(res,404,'This broadcast is not active.');
+      res.set('Cache-Control','no-store');
+      res.json(createBroadcastToken(r.data.room_name,'icf-monitor-'+req.identity.user.id+'-'+crypto.randomBytes(4).toString('hex'),false,true));
+    }catch(e){if(e.message==='LIVEKIT_NOT_CONFIGURED')return fail(res,503,'Live broadcasting is not connected yet.');if(e.message==='LIVEKIT_URL_INVALID')return fail(res,503,'LiveKit URL is invalid.');console.error('Private programme monitor token failed:',e.message);fail(res,503,'Could not connect the private programme monitor.');}
+  });
   app.post('/api/admin/broadcast/sessions/:id/token',requireStorage,requireAdmin,async function(req,res){
     try{const r=await db().from('broadcast_sessions').select('room_name').eq('id',req.params.id).maybeSingle();if(r.error)throw r.error;if(!r.data)return fail(res,404,'Broadcast session not found.');res.json(createBroadcastToken(r.data.room_name,'icf-admin-'+req.identity.user.id,true));}
     catch(e){if(e.message==='LIVEKIT_NOT_CONFIGURED')return fail(res,503,'Live broadcasting is not connected yet. Configure LIVEKIT_URL, LIVEKIT_API_KEY and LIVEKIT_API_SECRET in Render.');if(e.message==='LIVEKIT_URL_INVALID')return fail(res,503,'LIVEKIT_URL is invalid. Set it to your LiveKit Cloud server URL, for example wss://your-project.livekit.cloud.');console.error('Broadcast token failed:',e.message);fail(res,503,'Could not prepare secure broadcast credentials.');}
