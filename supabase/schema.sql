@@ -91,3 +91,7 @@ revoke all privileges on table public.broadcast_recordings from public, anon, au
 grant select, insert, update, delete on table public.broadcast_recordings to service_role;
 
 create index if not exists broadcast_recordings_created_by_idx on public.broadcast_recordings (created_by);
+
+-- Extend the legacy recording status constraint for LiveKit cloud recordings.
+alter table public.broadcast_sessions drop constraint if exists broadcast_sessions_recording_status_check;
+alter table public.broadcast_sessions add constraint broadcast_sessions_recording_status_check check (recording_status = any (array['not_requested','local_recording','downloaded','archived','delete_pending','deleted','failed','cloud_recording','cloud_saved']::text[]));
