@@ -19,6 +19,8 @@ const broadcastRoutesSource = fs.readFileSync(path.join(ROOT, 'routes/admin.js')
 for (const [name, source] of [['phone camera client',cameraClientSource],['worship studio client',worshipStudioSource],['public worship viewer',worshipViewerSource],['broadcast admin routes',broadcastRoutesSource]]) {
   try { new Function(source); } catch (error) { throw new Error(name + ' contains a JavaScript syntax error: ' + error.message); }
 }
+const worshipStudioTemplate = fs.readFileSync(path.join(ROOT, 'js/worship-studio.js'), 'utf8');
+if (!worshipStudioTemplate.includes('id="ws-recording" checked') || !worshipStudioTemplate.includes('/admin/broadcast/recording-readiness') || !worshipStudioTemplate.includes("if(yes('ws-recording'))await startCloudRecording()")) throw new Error('Worship Studio must default to cloud recording and block unconfigured recording before going live.');
 const cameraPage = fs.readFileSync(path.join(ROOT, 'camera.html'), 'utf8');
 const livePage = fs.readFileSync(path.join(ROOT, 'live.html'), 'utf8');
 const congregationOutput = fs.readFileSync(path.join(ROOT, 'congregation-output.html'), 'utf8');
