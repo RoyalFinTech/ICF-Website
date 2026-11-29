@@ -46,7 +46,7 @@ window.renderPublicDirectory=function(){
  var host=document.getElementById('icf-public-directory-grid');if(!host)return;
  fetch('/api/public-directory').then(function(r){if(!r.ok)throw new Error('Unavailable');return r.json();}).then(function(data){
  var people=data.members||[];if(!people.length){host.innerHTML='<div class="empty-state"><p>Our directory will appear here as members approve their profiles and choose to be listed.</p></div>';return;}
- host.innerHTML=people.map(function(m){return '<article class="public-person-card">'+(m.avatarUrl?'<img src="'+esc(m.avatarUrl)+'" alt="'+esc(m.name)+'"/>':'<div class="public-person-avatar">👤</div>')+'<h3>'+esc(m.name)+'</h3>'+(m.bio?'<p>'+esc(m.bio)+'</p>':'')+'<div>'+(m.roles||[]).map(function(r){return '<span class="public-person-role">'+esc(r.name)+'</span>';}).join('')+'</div></article>';}).join('');
+ host.innerHTML=people.map(function(m){return '<article class="public-person-card">'+(m.avatarUrl?'<img src="'+esc(m.avatarUrl)+'" alt="'+esc(m.name)+'"/>':'<div class="public-person-avatar">👤</div>')+'<h3>'+esc(m.name)+'</h3>'+(m.bio?'<p>'+esc(m.bio)+'</p>':'')+'<div>'+((m.roles&&m.roles.length)?m.roles.map(function(r){return '<span class="public-person-role">'+esc(r.name)+'</span>';}).join(''):'<span class="public-person-role">Member</span>')+'</div></article>';}).join('');
  }).catch(function(){host.innerHTML='<div class="empty-state"><p>Our directory is temporarily unavailable.</p></div>';});
 };
 })();
