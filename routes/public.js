@@ -83,7 +83,7 @@ module.exports = function registerPublicRoutes(app, deps) {
       const people=await Promise.all(members.filter(function(m){return m&&m.status==='approved'&&m.publicProfileConsent===true&&m.directoryVisible===true;}).map(async function(m){
         return {id:m.id,name:String(m.name||'ICF Member').slice(0,120),avatarUrl:await signedAvatarUrl(m),bio:String(m.bio||'').slice(0,500),
           roles:Array.isArray(m.roles)?m.roles.filter(function(r){return r&&r.name;}).map(function(r){return {id:String(r.id||''),name:String(r.name).slice(0,100),type:r.type==='office'?'office':'ministry'};}):[]};
-      })).then(function(list){return list.filter(function(m){return m.roles.length>0;});});
+      }));
       res.json({members:people});
     } catch(error){console.error('Public directory read failed:',error.message);fail(res,503,'The church directory is temporarily unavailable.');}
   });
