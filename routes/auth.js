@@ -168,12 +168,31 @@ module.exports = function registerAuthRoutes(app, deps) {
       if (emailFeatureConfiguration().verificationRequired && member.emailVerified !== true)
         return fail(res,403,'Your email address has not been verified. If you registered before email delivery was configured, contact the church office to verify it.');
       res.set('Cache-Control','no-store');
-      res.json({ access_token:result.data.session.access_token, expires_at:result.data.session.expires_at,
+      res.set('Cache-Control','no-store');
+      res.json({ access_token:result.data.session.access_token, refresh_token:result.data.session.refresh_token, expires_at:result.data.session.expires_at,
         token_type:'bearer', user:{ id:member.id, name:member.name, email:member.email, role:'member', status:member.status,
           emailVerified:member.emailVerified===true, emailVerificationStatus:member.emailVerificationStatus||'unknown' } });
     } catch (error) {
       console.error('Member login failed:',error.message);
       fail(res,503,'Member sign-in is temporarily unavailable.');
+    }
+  });
+  app.post('/api/auth/member-refresh', loginLimit, requireStorage, async function (req,res) {
+    try {
+      const refreshToken=String((req.body||{}).refreshToken||'').trim();
+      if(refreshToken.length<10||refreshToken.length>8192)return fail(res,400,'Your member session cannot be refreshed. Please sign in again.');
+      const refreshed=await authClient().auth.refreshSession({refresh_token:refreshToken});
+      if(refreshed.error||!refreshed.data||!refreshed.data.session||!refreshed.data.user)return fail(res,401,'Your member session expired. Please sign in again.');
+      const memberResult=await db().from('app_records').select('data').eq('collection','members').contains('data',{authUserId:refreshed.data.user.id}).maybeSingle();
+      if(memberResult.error)throw memberResult.error;
+      const member=memberResult.data&&memberResult.data.data;
+      if(!member||member.status!=='approved')return fail(res,403,'Your membership is no longer approved. Contact the church office.');
+      res.set('Cache-Control','no-store');
+      res.json({access_token:refreshed.data.session.access_token,refresh_token:refreshed.data.session.refresh_token,expires_at:refreshed.data.session.expires_at,
+        token_type:'bearer',user:{id:member.id,name:member.name,email:member.email,role:'member',status:member.status}});
+    } catch(error) {
+      console.error('Member session refresh failed:',error.message);
+      fail(res,503,'Your member session could not be refreshed. Please try again.');
     }
   });
   app.post('/api/public/member-signup', signupLimit||publicLimit, requireStorage, async function (req,res) {
