@@ -282,6 +282,35 @@ function normalizedLiveKitUrl(){var raw=String(process.env.LIVEKIT_URL||'').trim
       if(r.error)throw r.error;if(!r.data)return fail(res,404,'Broadcast session not found.');res.json({updated:true,presentationConfig:config});
     }catch(e){console.error('Broadcast presentation update failed:',e.message);fail(res,503,'Could not update the broadcast presentation.');}
   });
+  app.get('/api/admin/broadcast/recordings',requireStorage,requireAdmin,async function(req,res){
+    try{
+      const rows=await db().from('broadcast_recordings').select('id,broadcast_session_id,status,storage_path,mime_type,file_size_bytes,duration_seconds,error_message,started_at,ended_at').order('started_at',{ascending:false}).limit(50);
+      if(rows.error)throw rows.error;
+      const ids=Array.from(new Set((rows.data||[]).map(function(x){return x.broadcast_session_id;})));
+      let titles={};
+      if(ids.length){const sessions=await db().from('broadcast_sessions').select('id,title,slug').in('id',ids);if(sessions.error)throw sessions.error;(sessions.data||[]).forEach(function(x){titles[x.id]={title:x.title,slug:x.slug};});}
+      res.set('Cache-Control','no-store');
+      res.json({recordings:(rows.data||[]).map(function(x){return Object.assign({},x,{session:titles[x.broadcast_session_id]||{title:'ICF Service'}});})});
+    }catch(e){console.error('Cloud archive listing failed:',e.message);fail(res,503,'Could not load the ICF cloud archive.');}
+  });
+  app.get('/api/admin/broadcast/recordings/:recordingId/download',requireStorage,requireAdmin,async function(req,res){
+    try{
+      const found=await db().from('broadcast_recordings').select('id,status,storage_bucket,storage_path,mime_type').eq('id',req.params.recordingId).maybeSingle();
+      if(found.error)throw found.error;
+      if(!found.data)return fail(res,404,'Recording not found.');
+      if(found.data.status!=='completed')return fail(res,409,'This recording is not ready to download.');
+      const b2=b2RecordingConfig();if(!b2)return fail(res,503,'Cloud recording storage is not configured.');
+      const {S3Client,GetObjectCommand}=require('@aws-sdk/client-s3');
+      const client=new S3Client({region:b2.region,endpoint:b2.endpoint,forcePathStyle:true,credentials:{accessKeyId:b2.access_key,secretAccessKey:b2.secret}});
+      const object=await client.send(new GetObjectCommand({Bucket:found.data.storage_bucket,Key:found.data.storage_path}));
+      const filename=String(found.data.storage_path.split('/').pop()||'icf-service.mp4').replace(/[^a-zA-Z0-9._-]/g,'_');
+      res.set('Content-Type',found.data.mime_type||'video/mp4');
+      res.set('Content-Disposition','attachment; filename="'+filename+'"');
+      if(object.ContentLength)res.set('Content-Length',String(object.ContentLength));
+      object.Body.on('error',function(e){console.error('Cloud recording download stream failed:',e.message);if(!res.headersSent)res.status(502).end('Recording download failed.');else res.destroy(e);});
+      object.Body.pipe(res);
+    }catch(e){console.error('Cloud recording download failed:',e.message);if(!res.headersSent)fail(res,503,'Could not download this recording from private cloud storage.');}
+  });
   app.get('/api/admin/broadcast/sessions/:id/recordings',requireStorage,requireAdmin,async function(req,res){
     try{
       const r=await db().from('broadcast_recordings').select('id,status,storage_path,mime_type,file_size_bytes,duration_seconds,error_message,started_at,ended_at,created_at').eq('broadcast_session_id',req.params.id).order('started_at',{ascending:false}).limit(20);
