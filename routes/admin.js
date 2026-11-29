@@ -352,7 +352,7 @@ function normalizedLiveKitUrl(){var raw=String(process.env.LIVEKIT_URL||'').trim
         egress_id:egress.egress_id,status:'active',updated_at:new Date().toISOString()
       }).eq('id',row.id).select('id,status,storage_path,started_at').single();
       if(saved.error)throw saved.error;
-      await db().from('broadcast_sessions').update({recording_status:'cloud_recording',updated_at:new Date().toISOString()}).eq('id',current.id);
+      const sessionStatus=await db().from('broadcast_sessions').update({recording_status:'cloud_recording',updated_at:new Date().toISOString()}).eq('id',current.id);if(sessionStatus.error)throw sessionStatus.error;
       res.set('Cache-Control','no-store');
       res.status(201).json({recording:saved.data,egressStatus:egress.status,cloud:true});
     }catch(e){
@@ -377,7 +377,7 @@ function normalizedLiveKitUrl(){var raw=String(process.env.LIVEKIT_URL||'').trim
         error_message:info.error||null,ended_at:new Date().toISOString(),updated_at:new Date().toISOString()
       }).eq('id',row.id).select('id,status,storage_path,file_size_bytes,duration_seconds,started_at,ended_at,error_message').single();
       if(updated.error)throw updated.error;
-      await db().from('broadcast_sessions').update({recording_status:finalStatus==='completed'?'cloud_saved':'failed',updated_at:new Date().toISOString()}).eq('id',req.params.id);
+      const sessionStatus=await db().from('broadcast_sessions').update({recording_status:finalStatus==='completed'?'cloud_saved':'failed',updated_at:new Date().toISOString()}).eq('id',req.params.id);if(sessionStatus.error)throw sessionStatus.error;
       res.set('Cache-Control','no-store');
       res.json({stopped:true,recording:updated.data,egressStatus:info.status});
     }catch(e){console.error('Cloud recording stop failed:',e.message);fail(res,503,'Could not finish cloud recording. Keep the service open and retry Stop Recording.');}
