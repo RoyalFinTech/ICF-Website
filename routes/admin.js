@@ -435,9 +435,16 @@ function normalizedLiveKitUrl(){var raw=String(process.env.LIVEKIT_URL||'').trim
         catch(storageError){lastStorageError=storageError;if(attempt<3)await new Promise(function(resolve){setTimeout(resolve,1500);});}
       }
       if(!head)throw new Error('LiveKit finished, but the MP4 is not yet verifiable in private storage: '+String(lastStorageError&&lastStorageError.message||'object not found'));
+      const completedAt=new Date();
+      // LiveKit may omit file_results for a completed Web Egress. Prefer its
+      // media duration when present; otherwise use the persisted recording
+      // start/end timestamps so a successfully saved MP4 never stays pending.
+      const liveKitDuration=file&&Number(file.duration)>0?Math.round(Number(file.duration)/1000000000):null;
+      const elapsedDuration=row.started_at?Math.max(1,Math.round((completedAt.getTime()-new Date(row.started_at).getTime())/1000)):null;
+      const durationSeconds=liveKitDuration||elapsedDuration;
       const updated=await db().from('broadcast_recordings').update({
-        status:'completed',file_size_bytes:Number(head.ContentLength)||(file&&Number(file.size))||null,duration_seconds:file&&Number(file.duration)?Math.round(Number(file.duration)/1000000000):null,
-        error_message:null,ended_at:new Date().toISOString(),updated_at:new Date().toISOString()
+        status:'completed',file_size_bytes:Number(head.ContentLength)||(file&&Number(file.size))||null,duration_seconds:durationSeconds,
+        error_message:null,ended_at:completedAt.toISOString(),updated_at:completedAt.toISOString()
       }).eq('id',row.id).select('id,status,storage_path,file_size_bytes,duration_seconds,started_at,ended_at,error_message').single();
       if(updated.error)throw updated.error;
       const sessionStatus=await db().from('broadcast_sessions').update({recording_status:'cloud_saved',updated_at:new Date().toISOString()}).eq('id',req.params.id);
