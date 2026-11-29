@@ -125,12 +125,20 @@ function normalizedLiveKitUrl(){var raw=String(process.env.LIVEKIT_URL||'').trim
     return null;
   }
   function b2RecordingConfig() {
-    const accessKey=String(process.env.B2_KEY_ID||'').trim(),secret=String(process.env.B2_APPLICATION_KEY||'').trim();
-    const bucket=String(process.env.B2_BUCKET_NAME||'').trim(),region=String(process.env.B2_REGION||'').trim(),endpoint=String(process.env.B2_ENDPOINT||'').trim();
+    // Support the current Render B2_S3_* names and the legacy B2_* names.
+    // Never log or return credential values from this configuration.
+    const envValue=function(primary,legacy){return String(process.env[primary]||process.env[legacy]||'').trim();};
+    const accessKey=envValue('B2_S3_ACCESS_KEY_ID','B2_KEY_ID');
+    const secret=envValue('B2_S3_SECRET_ACCESS_KEY','B2_APPLICATION_KEY');
+    const bucket=String(process.env.B2_BUCKET_NAME||'').trim();
+    const region=envValue('B2_S3_REGION','B2_REGION');
+    const endpoint=envValue('B2_S3_ENDPOINT','B2_ENDPOINT');
+    const forcePathRaw=String(process.env.B2_S3_FORCE_PATH_STYLE||'true').trim().toLowerCase();
+    const forcePathStyle=!['false','0','no','off'].includes(forcePathRaw);
     if(!accessKey||!secret||!bucket||!region||!endpoint)return null;
     let parsed;try{parsed=new URL(endpoint);}catch(_){return null;}
     if(parsed.protocol!=='https:'||!parsed.hostname.endsWith('backblazeb2.com'))return null;
-    return {access_key:accessKey,secret:secret,bucket:bucket,region:region,endpoint:parsed.origin,force_path_style:true};
+    return {access_key:accessKey,secret:secret,bucket:bucket,region:region,endpoint:parsed.origin,force_path_style:forcePathStyle};
   }
   async function terminateLiveKitRoom(roomName) {
     if (!roomName) return false;
@@ -297,7 +305,7 @@ function normalizedLiveKitUrl(){var raw=String(process.env.LIVEKIT_URL||'').trim
       if(r.error)throw r.error;if(!r.data)return fail(res,404,'Broadcast session not found.');res.json({updated:true,presentationConfig:config});
     }catch(e){console.error('Broadcast presentation update failed:',e.message);fail(res,503,'Could not update the broadcast presentation.');}
   });
-  app.get('/api/admin/broadcast/recording-readiness',requireStorage,requireAdmin,function(req,res){
+  app.get('/api/admin/broadcast/recording-readiness',requireAdmin,function(req,res){
     const storageConfigured=!!b2RecordingConfig();
     const liveKitConfigured=!!(process.env.LIVEKIT_URL&&process.env.LIVEKIT_API_KEY&&process.env.LIVEKIT_API_SECRET);
     res.set('Cache-Control','no-store');
@@ -322,7 +330,7 @@ function normalizedLiveKitUrl(){var raw=String(process.env.LIVEKIT_URL||'').trim
       if(found.data.status!=='completed')return fail(res,409,'This recording is not ready to download.');
       const b2=b2RecordingConfig();if(!b2)return fail(res,503,'Cloud recording storage is not configured.');
       const {S3Client,GetObjectCommand}=require('@aws-sdk/client-s3');
-      const client=new S3Client({region:b2.region,endpoint:b2.endpoint,forcePathStyle:true,credentials:{accessKeyId:b2.access_key,secretAccessKey:b2.secret}});
+      const client=new S3Client({region:b2.region,endpoint:b2.endpoint,forcePathStyle:b2.force_path_style,credentials:{accessKeyId:b2.access_key,secretAccessKey:b2.secret}});
       const object=await client.send(new GetObjectCommand({Bucket:found.data.storage_bucket,Key:found.data.storage_path}));
       const filename=String(found.data.storage_path.split('/').pop()||'icf-service.mp4').replace(/[^a-zA-Z0-9._-]/g,'_');
       res.set('Content-Type',found.data.mime_type||'video/mp4');
@@ -344,7 +352,7 @@ function normalizedLiveKitUrl(){var raw=String(process.env.LIVEKIT_URL||'').trim
     let row=null;
     try{
       const b2=b2RecordingConfig();
-      if(!b2)return fail(res,503,'Cloud recording storage is not configured. Add B2_KEY_ID, B2_APPLICATION_KEY, B2_BUCKET_NAME, B2_REGION and B2_ENDPOINT in Render.');
+      if(!b2)return fail(res,503,'Cloud recording storage is not configured. Check B2_S3_ACCESS_KEY_ID, B2_S3_SECRET_ACCESS_KEY, B2_BUCKET_NAME, B2_S3_REGION and B2_S3_ENDPOINT in Render.');
       const sessionResult=await db().from('broadcast_sessions').select('id,slug,room_name,status,is_public').eq('id',req.params.id).maybeSingle();
       if(sessionResult.error)throw sessionResult.error;
       const current=sessionResult.data;
