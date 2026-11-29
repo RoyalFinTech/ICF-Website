@@ -37,7 +37,7 @@ async function enableOrientationSensor(){
 function stopComposer(){if(outputFrame)cancelAnimationFrame(outputFrame);outputFrame=0;lastFrameAt=0;if(outputStream){outputStream.getTracks().forEach(function(t){t.stop();});outputStream=null;}outputCanvas=null;outputContext=null;}
 function drawCameraFrame(timestamp){
  if(!outputCanvas||!outputContext)return;
- if(!timestamp||timestamp-lastFrameAt>=1000/30){
+ if(!timestamp||timestamp-lastFrameAt>=1000/24){
   lastFrameAt=timestamp||performance.now();
   var video=el('phone-preview'),w=video.videoWidth,h=video.videoHeight;
   if(w>0&&h>0&&video.readyState>=2){
@@ -56,10 +56,10 @@ function drawCameraFrame(timestamp){
  outputFrame=requestAnimationFrame(drawCameraFrame);
 }
 function startComposer(){
- stopComposer();outputCanvas=document.createElement('canvas');outputCanvas.width=1280;outputCanvas.height=720;
+ stopComposer();outputCanvas=document.createElement('canvas');outputCanvas.width=960;outputCanvas.height=540;
  outputContext=outputCanvas.getContext('2d',{alpha:false,desynchronized:true});if(!outputContext)throw new Error('This browser cannot prepare the camera output.');
- outputContext.fillStyle='#071329';outputContext.fillRect(0,0,1280,720);
- drawCameraFrame(performance.now());outputStream=outputCanvas.captureStream(30);
+ outputContext.fillStyle='#071329';outputContext.fillRect(0,0,960,540);
+ drawCameraFrame(performance.now());outputStream=outputCanvas.captureStream(24);
  if(!outputStream||!outputStream.getVideoTracks().length)throw new Error('Could not create the camera output on this device.');
 }
 async function publishPhoneOutput(){
