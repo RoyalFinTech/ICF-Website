@@ -424,7 +424,8 @@ function normalizedLiveKitUrl(){var raw=String(process.env.LIVEKIT_URL||'').trim
         return res.status(202).json({stopped:true,processing:true,recording:pending.data,message:'LiveKit is still finalizing the MP4. Keep the service open and retry Stop & Save shortly.'});
       }
       const file=Array.isArray(info.file_results)&&info.file_results[0]?info.file_results[0]:null;
-      if(!file)throw new Error('LiveKit completed without reporting an MP4 file result.');
+      // Some LiveKit Egress responses omit file_results even after EGRESS_COMPLETE.
+      // The authoritative success check is whether the expected object exists in B2.
       const b2=b2RecordingConfig();
       if(!b2)throw new Error('Backblaze recording storage is no longer configured.');
       const {S3Client,HeadObjectCommand}=require('@aws-sdk/client-s3');
@@ -436,14 +437,14 @@ function normalizedLiveKitUrl(){var raw=String(process.env.LIVEKIT_URL||'').trim
       }
       if(!head)throw new Error('LiveKit finished, but the MP4 is not yet verifiable in private storage: '+String(lastStorageError&&lastStorageError.message||'object not found'));
       const updated=await db().from('broadcast_recordings').update({
-        status:'completed',file_size_bytes:Number(head.ContentLength)||Number(file.size)||null,duration_seconds:Number(file.duration)?Math.round(Number(file.duration)/1000000000):null,
+        status:'completed',file_size_bytes:Number(head.ContentLength)||(file&&Number(file.size))||null,duration_seconds:file&&Number(file.duration)?Math.round(Number(file.duration)/1000000000):null,
         error_message:null,ended_at:new Date().toISOString(),updated_at:new Date().toISOString()
       }).eq('id',row.id).select('id,status,storage_path,file_size_bytes,duration_seconds,started_at,ended_at,error_message').single();
       if(updated.error)throw updated.error;
       const sessionStatus=await db().from('broadcast_sessions').update({recording_status:'cloud_saved',updated_at:new Date().toISOString()}).eq('id',req.params.id);
       if(sessionStatus.error)throw sessionStatus.error;
       res.set('Cache-Control','no-store');
-      res.json({stopped:true,recording:updated.data,egressStatus:info.status,storageVerified:true});
+      res.json({stopped:true,recording:updated.data,egressStatus:info.status,storageVerified:true,fileMetadataAvailable:!!file});
     }catch(e){console.error('Cloud recording stop failed:',e.message);fail(res,503,'Could not verify the saved MP4 yet. Keep the service open and retry Stop & Save.');}
   });
   app.patch('/api/admin/broadcast/sessions/:id/recording',requireStorage,requireAdmin,async function(req,res){
