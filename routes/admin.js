@@ -95,6 +95,28 @@ function normalizedLiveKitUrl(){var raw=String(process.env.LIVEKIT_URL||'').trim
     const body=enc({alg:'HS256',typ:'JWT'})+'.'+enc({iss:key,sub:identity,name:identity,nbf:now-5,iat:now,exp:now+3600,video:{roomJoin:true,room:room,canPublish:!!canPublish,canSubscribe:canSubscribe!==false}});
     return {serverUrl:serverUrl,token:body+'.'+crypto.createHmac('sha256',secret).update(body).digest('base64url')};
   }
+  function createEgressToken() {
+    const key=process.env.LIVEKIT_API_KEY||'',secret=process.env.LIVEKIT_API_SECRET||'';
+    if(!key||!secret)throw new Error('LIVEKIT_NOT_CONFIGURED');
+    const now=Math.floor(Date.now()/1000),enc=function(v){return Buffer.from(JSON.stringify(v)).toString('base64url');};
+    const body=enc({alg:'HS256',typ:'JWT'})+'.'+enc({iss:key,sub:'icf-egress-'+crypto.randomBytes(8).toString('hex'),nbf:now-5,iat:now,exp:now+300,video:{roomRecord:true}});
+    return body+'.'+crypto.createHmac('sha256',secret).update(body).digest('base64url');
+  }
+  async function callLiveKitEgress(method,payload) {
+    const wsUrl=normalizedLiveKitUrl(),apiUrl=wsUrl.replace(/^wss:/,'https:').replace(/^ws:/,'http:');
+    const response=await fetch(apiUrl+'/twirp/livekit.Egress/'+method,{method:'POST',headers:{'Authorization':'Bearer '+createEgressToken(),'Content-Type':'application/json'},body:JSON.stringify(payload||{}),signal:AbortSignal.timeout(20000)});
+    const body=await response.json().catch(function(){return {};});
+    if(!response.ok)throw new Error((body&&body.msg)||('LiveKit Egress '+method+' returned HTTP '+response.status));
+    return body;
+  }
+  function b2RecordingConfig() {
+    const accessKey=String(process.env.B2_KEY_ID||'').trim(),secret=String(process.env.B2_APPLICATION_KEY||'').trim();
+    const bucket=String(process.env.B2_BUCKET_NAME||'').trim(),region=String(process.env.B2_REGION||'').trim(),endpoint=String(process.env.B2_ENDPOINT||'').trim();
+    if(!accessKey||!secret||!bucket||!region||!endpoint)return null;
+    let parsed;try{parsed=new URL(endpoint);}catch(_){return null;}
+    if(parsed.protocol!=='https:'||!parsed.hostname.endsWith('backblazeb2.com'))return null;
+    return {access_key:accessKey,secret:secret,bucket:bucket,region:region,endpoint:parsed.origin,force_path_style:true};
+  }
   async function terminateLiveKitRoom(roomName) {
     if (!roomName) return false;
     const key=process.env.LIVEKIT_API_KEY||'',secret=process.env.LIVEKIT_API_SECRET||'';
@@ -259,6 +281,77 @@ function normalizedLiveKitUrl(){var raw=String(process.env.LIVEKIT_URL||'').trim
         logo_url:logoUrl||null,logo_position:logoPosition,presentation_config:config,updated_at:new Date().toISOString()}).eq('id',req.params.id).in('status',['draft','preparing','live']).select('id').maybeSingle();
       if(r.error)throw r.error;if(!r.data)return fail(res,404,'Broadcast session not found.');res.json({updated:true,presentationConfig:config});
     }catch(e){console.error('Broadcast presentation update failed:',e.message);fail(res,503,'Could not update the broadcast presentation.');}
+  });
+  app.get('/api/admin/broadcast/sessions/:id/recordings',requireStorage,requireAdmin,async function(req,res){
+    try{
+      const r=await db().from('broadcast_recordings').select('id,status,storage_path,mime_type,file_size_bytes,duration_seconds,error_message,started_at,ended_at,created_at').eq('broadcast_session_id',req.params.id).order('started_at',{ascending:false}).limit(20);
+      if(r.error)throw r.error;
+      res.set('Cache-Control','no-store');
+      res.json({recordings:r.data||[]});
+    }catch(e){console.error('Cloud recording history failed:',e.message);fail(res,503,'Could not load cloud recording history.');}
+  });
+  app.post('/api/admin/broadcast/sessions/:id/recording/start',requireStorage,requireAdmin,async function(req,res){
+    let row=null;
+    try{
+      const b2=b2RecordingConfig();
+      if(!b2)return fail(res,503,'Cloud recording storage is not configured. Add B2_KEY_ID, B2_APPLICATION_KEY, B2_BUCKET_NAME, B2_REGION and B2_ENDPOINT in Render.');
+      const sessionResult=await db().from('broadcast_sessions').select('id,slug,room_name,status,is_public').eq('id',req.params.id).maybeSingle();
+      if(sessionResult.error)throw sessionResult.error;
+      const current=sessionResult.data;
+      if(!current||current.status!=='live'||!current.is_public)return fail(res,409,'Start a public broadcast before starting cloud recording.');
+      const existing=await db().from('broadcast_recordings').select('id,status').eq('broadcast_session_id',current.id).in('status',['starting','active','stopping']).limit(1);
+      if(existing.error)throw existing.error;
+      if(existing.data&&existing.data.length)return fail(res,409,'A cloud recording is already running for this service.');
+      const base=String(process.env.ICF_PUBLIC_URL||process.env.PUBLIC_SITE_URL||'https://icf-website.onrender.com').replace(/\/+$/,'');
+      const publicUrl=new URL('/live.html',base);
+      publicUrl.searchParams.set('slug',current.slug);
+      publicUrl.searchParams.set('recording','1');
+      const stamp=new Date().toISOString().replace(/[:.]/g,'-');
+      const objectPath='icf-recordings/'+current.slug+'/'+stamp+'.mp4';
+      const inserted=await db().from('broadcast_recordings').insert({
+        broadcast_session_id:current.id,status:'starting',storage_bucket:b2.bucket,storage_path:objectPath,
+        mime_type:'video/mp4',created_by:req.identity.user.id
+      }).select('*').single();
+      if(inserted.error)throw inserted.error;
+      row=inserted.data;
+      const egress=await callLiveKitEgress('StartWebEgress',{
+        url:publicUrl.toString(),
+        file_outputs:[{file_type:1,filepath:objectPath,s3:b2}],
+        preset:0
+      });
+      const saved=await db().from('broadcast_recordings').update({
+        egress_id:egress.egress_id,status:'active',updated_at:new Date().toISOString()
+      }).eq('id',row.id).select('id,status,storage_path,started_at').single();
+      if(saved.error)throw saved.error;
+      await db().from('broadcast_sessions').update({recording_status:'cloud_recording',updated_at:new Date().toISOString()}).eq('id',current.id);
+      res.set('Cache-Control','no-store');
+      res.status(201).json({recording:saved.data,egressStatus:egress.status,cloud:true});
+    }catch(e){
+      if(row)await db().from('broadcast_recordings').update({status:'failed',error_message:String(e.message||'Cloud recording failed').slice(0,500),ended_at:new Date().toISOString(),updated_at:new Date().toISOString()}).eq('id',row.id).catch(function(){});
+      console.error('Cloud recording start failed:',e.message);
+      if(e.message==='LIVEKIT_NOT_CONFIGURED')return fail(res,503,'LiveKit is not configured.');
+      fail(res,503,'Could not start cloud recording: '+String(e.message||'Unknown error').slice(0,220));
+    }
+  });
+  app.post('/api/admin/broadcast/sessions/:id/recording/stop',requireStorage,requireAdmin,async function(req,res){
+    try{
+      const r=await db().from('broadcast_recordings').select('*').eq('broadcast_session_id',req.params.id).in('status',['starting','active','stopping']).order('started_at',{ascending:false}).limit(1).maybeSingle();
+      if(r.error)throw r.error;
+      if(!r.data)return res.json({stopped:true,alreadyStopped:true});
+      const row=r.data;
+      await db().from('broadcast_recordings').update({status:'stopping',updated_at:new Date().toISOString()}).eq('id',row.id);
+      const info=await callLiveKitEgress('StopEgress',{egress_id:row.egress_id});
+      const file=Array.isArray(info.file_results)&&info.file_results[0]?info.file_results[0]:{};
+      const finalStatus=info.status==='EGRESS_FAILED'||info.status==='EGRESS_ABORTED'?'failed':'completed';
+      const updated=await db().from('broadcast_recordings').update({
+        status:finalStatus,file_size_bytes:Number(file.size)||null,duration_seconds:Number(file.duration)?Math.round(Number(file.duration)/1000000000):null,
+        error_message:info.error||null,ended_at:new Date().toISOString(),updated_at:new Date().toISOString()
+      }).eq('id',row.id).select('id,status,storage_path,file_size_bytes,duration_seconds,started_at,ended_at,error_message').single();
+      if(updated.error)throw updated.error;
+      await db().from('broadcast_sessions').update({recording_status:finalStatus==='completed'?'cloud_saved':'failed',updated_at:new Date().toISOString()}).eq('id',req.params.id);
+      res.set('Cache-Control','no-store');
+      res.json({stopped:true,recording:updated.data,egressStatus:info.status});
+    }catch(e){console.error('Cloud recording stop failed:',e.message);fail(res,503,'Could not finish cloud recording. Keep the service open and retry Stop Recording.');}
   });
   app.patch('/api/admin/broadcast/sessions/:id/recording',requireStorage,requireAdmin,async function(req,res){
     try{const status=['local_recording','downloaded','failed','not_requested'].includes((req.body||{}).status)?req.body.status:'failed';const r=await db().from('broadcast_sessions').update({recording_status:status,updated_at:new Date().toISOString()}).eq('id',req.params.id).select('id').maybeSingle();if(r.error)throw r.error;if(!r.data)return fail(res,404,'Broadcast session not found.');res.json({updated:true,recordingStatus:status});}
