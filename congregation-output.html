@@ -1,0 +1,27 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#071329"><title>ICF Gambia · Congregation Output</title>
+<style>
+*{box-sizing:border-box}html,body{margin:0;width:100%;height:100%;background:#020617;color:#fff;font-family:Inter,Arial,sans-serif;overflow:hidden}
+.toolbar{height:52px;display:flex;align-items:center;justify-content:space-between;gap:12px;padding:8px 14px;background:#0b1f3a;border-bottom:1px solid #263b5b}
+.toolbar strong{font-size:12px;letter-spacing:.08em}.toolbar span{font-size:11px;color:#b8c5d8}
+button{border:1px solid #52647e;background:#17345b;color:#fff;border-radius:7px;padding:8px 13px;font-weight:700;cursor:pointer}
+main{height:calc(100% - 52px);width:100%;display:grid;place-items:center}iframe{display:block;width:100%;height:100%;border:0;background:#020617}
+body.fullscreen .toolbar{display:none}body.fullscreen main{height:100%}
+#error{display:none;padding:24px;text-align:center;color:#fca5a5}
+</style></head>
+<body>
+<header class="toolbar"><div><strong>ICF GAMBIA · CONGREGATION OUTPUT</strong><br><span>Published programme only · HDMI / extended display</span></div><div><button id="fullscreen" type="button">⛶ Full Screen</button> <button id="exit" type="button">Exit Full Screen</button></div></header>
+<main><iframe id="program" title="Published congregation programme" allow="autoplay; fullscreen"></iframe><div id="error"></div></main>
+<script>
+(function(){
+var q=new URLSearchParams(location.search),slug=q.get('slug'),frame=document.getElementById('program'),error=document.getElementById('error');
+if(!slug){frame.style.display='none';error.style.display='block';error.textContent='No active broadcast was selected. Return to the Worship Studio and open the TV output after starting your broadcast.';}
+else{var url=new URL('/live.html',location.origin);url.searchParams.set('slug',slug);url.searchParams.set('monitor','1');frame.src=url.toString();}
+document.getElementById('fullscreen').addEventListener('click',function(){var p=document.documentElement.requestFullscreen?document.documentElement.requestFullscreen():Promise.reject(new Error('Full screen is not supported'));Promise.resolve(p).catch(function(){error.style.display='block';error.textContent='Use F11 to enter full screen in your browser.';});});
+document.getElementById('exit').addEventListener('click',function(){if(document.fullscreenElement&&document.exitFullscreen)document.exitFullscreen();});
+document.addEventListener('fullscreenchange',function(){document.body.classList.toggle('fullscreen',!!document.fullscreenElement);});
+})();
+</script></body></html>
