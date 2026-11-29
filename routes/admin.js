@@ -109,6 +109,21 @@ function normalizedLiveKitUrl(){var raw=String(process.env.LIVEKIT_URL||'').trim
     if(!response.ok)throw new Error((body&&body.msg)||('LiveKit Egress '+method+' returned HTTP '+response.status));
     return body;
   }
+  async function waitForEgressCompletion(egressId, timeoutMs) {
+    const deadline=Date.now()+(timeoutMs||25000);
+    while(Date.now()<deadline){
+      const listed=await callLiveKitEgress('ListEgress',{egress_id:egressId});
+      const info=(listed.items||[]).find(function(item){return item.egress_id===egressId;});
+      if(info){
+        if(info.status==='EGRESS_COMPLETE')return info;
+        if(['EGRESS_FAILED','EGRESS_ABORTED','EGRESS_LIMIT_REACHED'].includes(info.status)){
+          throw new Error(info.error||('LiveKit recording ended with '+info.status));
+        }
+      }
+      await new Promise(function(resolve){setTimeout(resolve,1500);});
+    }
+    return null;
+  }
   function b2RecordingConfig() {
     const accessKey=String(process.env.B2_KEY_ID||'').trim(),secret=String(process.env.B2_APPLICATION_KEY||'').trim();
     const bucket=String(process.env.B2_BUCKET_NAME||'').trim(),region=String(process.env.B2_REGION||'').trim(),endpoint=String(process.env.B2_ENDPOINT||'').trim();
@@ -368,19 +383,41 @@ function normalizedLiveKitUrl(){var raw=String(process.env.LIVEKIT_URL||'').trim
       if(r.error)throw r.error;
       if(!r.data)return res.json({stopped:true,alreadyStopped:true});
       const row=r.data;
-      await db().from('broadcast_recordings').update({status:'stopping',updated_at:new Date().toISOString()}).eq('id',row.id);
-      const info=await callLiveKitEgress('StopEgress',{egress_id:row.egress_id});
-      const file=Array.isArray(info.file_results)&&info.file_results[0]?info.file_results[0]:{};
-      const finalStatus=info.status==='EGRESS_FAILED'||info.status==='EGRESS_ABORTED'?'failed':'completed';
+      if(!row.egress_id)throw new Error('The cloud recording has no LiveKit Egress ID. Keep this record for administrator recovery.');
+      if(row.status!=='stopping'){
+        const marked=await db().from('broadcast_recordings').update({status:'stopping',updated_at:new Date().toISOString()}).eq('id',row.id);
+        if(marked.error)throw marked.error;
+        await callLiveKitEgress('StopEgress',{egress_id:row.egress_id});
+      }
+      const info=await waitForEgressCompletion(row.egress_id,25000);
+      if(!info){
+        const pending=await db().from('broadcast_recordings').select('id,status,storage_path,started_at').eq('id',row.id).single();
+        if(pending.error)throw pending.error;
+        res.set('Cache-Control','no-store');
+        return res.status(202).json({stopped:true,processing:true,recording:pending.data,message:'LiveKit is still finalizing the MP4. Keep the service open and retry Stop & Save shortly.'});
+      }
+      const file=Array.isArray(info.file_results)&&info.file_results[0]?info.file_results[0]:null;
+      if(!file)throw new Error('LiveKit completed without reporting an MP4 file result.');
+      const b2=b2RecordingConfig();
+      if(!b2)throw new Error('Backblaze recording storage is no longer configured.');
+      const {S3Client,HeadObjectCommand}=require('@aws-sdk/client-s3');
+      const storageClient=new S3Client({region:b2.region,endpoint:b2.endpoint,forcePathStyle:true,credentials:{accessKeyId:b2.access_key,secretAccessKey:b2.secret}});
+      let head=null,lastStorageError=null;
+      for(let attempt=0;attempt<4;attempt++){
+        try{head=await storageClient.send(new HeadObjectCommand({Bucket:row.storage_bucket,Key:row.storage_path}));break;}
+        catch(storageError){lastStorageError=storageError;if(attempt<3)await new Promise(function(resolve){setTimeout(resolve,1500);});}
+      }
+      if(!head)throw new Error('LiveKit finished, but the MP4 is not yet verifiable in private storage: '+String(lastStorageError&&lastStorageError.message||'object not found'));
       const updated=await db().from('broadcast_recordings').update({
-        status:finalStatus,file_size_bytes:Number(file.size)||null,duration_seconds:Number(file.duration)?Math.round(Number(file.duration)/1000000000):null,
-        error_message:info.error||null,ended_at:new Date().toISOString(),updated_at:new Date().toISOString()
+        status:'completed',file_size_bytes:Number(head.ContentLength)||Number(file.size)||null,duration_seconds:Number(file.duration)?Math.round(Number(file.duration)/1000000000):null,
+        error_message:null,ended_at:new Date().toISOString(),updated_at:new Date().toISOString()
       }).eq('id',row.id).select('id,status,storage_path,file_size_bytes,duration_seconds,started_at,ended_at,error_message').single();
       if(updated.error)throw updated.error;
-      const sessionStatus=await db().from('broadcast_sessions').update({recording_status:finalStatus==='completed'?'cloud_saved':'failed',updated_at:new Date().toISOString()}).eq('id',req.params.id);if(sessionStatus.error)throw sessionStatus.error;
+      const sessionStatus=await db().from('broadcast_sessions').update({recording_status:'cloud_saved',updated_at:new Date().toISOString()}).eq('id',req.params.id);
+      if(sessionStatus.error)throw sessionStatus.error;
       res.set('Cache-Control','no-store');
-      res.json({stopped:true,recording:updated.data,egressStatus:info.status});
-    }catch(e){console.error('Cloud recording stop failed:',e.message);fail(res,503,'Could not finish cloud recording. Keep the service open and retry Stop Recording.');}
+      res.json({stopped:true,recording:updated.data,egressStatus:info.status,storageVerified:true});
+    }catch(e){console.error('Cloud recording stop failed:',e.message);fail(res,503,'Could not verify the saved MP4 yet. Keep the service open and retry Stop & Save.');}
   });
   app.patch('/api/admin/broadcast/sessions/:id/recording',requireStorage,requireAdmin,async function(req,res){
     try{const status=['local_recording','downloaded','failed','not_requested'].includes((req.body||{}).status)?req.body.status:'failed';const r=await db().from('broadcast_sessions').update({recording_status:status,updated_at:new Date().toISOString()}).eq('id',req.params.id).select('id').maybeSingle();if(r.error)throw r.error;if(!r.data)return fail(res,404,'Broadcast session not found.');res.json({updated:true,recordingStatus:status});}
