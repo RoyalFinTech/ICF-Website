@@ -297,6 +297,12 @@ function normalizedLiveKitUrl(){var raw=String(process.env.LIVEKIT_URL||'').trim
       if(r.error)throw r.error;if(!r.data)return fail(res,404,'Broadcast session not found.');res.json({updated:true,presentationConfig:config});
     }catch(e){console.error('Broadcast presentation update failed:',e.message);fail(res,503,'Could not update the broadcast presentation.');}
   });
+  app.get('/api/admin/broadcast/recording-readiness',requireStorage,requireAdmin,function(req,res){
+    const storageConfigured=!!b2RecordingConfig();
+    const liveKitConfigured=!!(process.env.LIVEKIT_URL&&process.env.LIVEKIT_API_KEY&&process.env.LIVEKIT_API_SECRET);
+    res.set('Cache-Control','no-store');
+    res.json({ready:storageConfigured&&liveKitConfigured,storageConfigured:storageConfigured,liveKitConfigured:liveKitConfigured});
+  });
   app.get('/api/admin/broadcast/recordings',requireStorage,requireAdmin,async function(req,res){
     try{
       const rows=await db().from('broadcast_recordings').select('id,broadcast_session_id,status,storage_path,mime_type,file_size_bytes,duration_seconds,error_message,started_at,ended_at').order('started_at',{ascending:false}).limit(50);
