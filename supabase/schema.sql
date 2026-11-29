@@ -89,3 +89,5 @@ create index if not exists broadcast_recordings_session_started_idx on public.br
 alter table public.broadcast_recordings enable row level security;
 revoke all privileges on table public.broadcast_recordings from public, anon, authenticated;
 grant select, insert, update, delete on table public.broadcast_recordings to service_role;
+
+create index if not exists broadcast_recordings_created_by_idx on public.broadcast_recordings (created_by);
