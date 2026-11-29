@@ -35,7 +35,7 @@ if (!broadcastRoutesSource.includes("/api/admin/broadcast/monitor-token") || !br
 const livePlayerSource = livePage;
 const phoneOrientationFeatures = ['screen.orientation','orientationchange','captureStream(24)','currentAngle','deviceorientation','videoEncoding:{maxBitrate:1800000'];
 if (phoneOrientationFeatures.some(function (feature) { return !cameraClientSource.includes(feature); })) throw new Error('Phone camera landscape compositor or HD publish settings are incomplete.');
-if (!worshipStudioSource.includes('additional.push') || !worshipStudioSource.includes('Full programme recording')) throw new Error('Programme recorder is missing multi-camera composition.');
+if (!worshipStudioSource.includes('additional.push') || !worshipStudioSource.includes('Cloud recording')) throw new Error('Programme recorder is missing multi-camera composition.');
 if (!worshipStudioSource.includes('logoUrl:p.logoUrl') || !broadcastRoutesSource.includes('logo_url:logoUrl')) throw new Error('Live presentation updates do not persist ICF logo branding.');
 if (!stylesSource.includes('#ws-stage .worship-overlay-logo{z-index:20!important}') || !livePlayerSource.includes('.logo{position:absolute;z-index:20;') || !livePlayerSource.includes('.overlay{position:absolute;z-index:19;')) throw new Error('ICF logo and presentation text must render above remote video layers.');
 if (!worshipStudioSource.includes("if(secondary&&secondStream)additional.push({video:secondary,name:'Local camera 2'})")) throw new Error('Programme recording must retain the local secondary camera in every multi-camera layout.');
