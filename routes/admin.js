@@ -373,7 +373,7 @@ function normalizedLiveKitUrl(){var raw=String(process.env.LIVEKIT_URL||'').trim
       if(existing.error)throw existing.error;
       if(existing.data&&existing.data.length)return fail(res,409,'A cloud recording is already running for this service.');
       const base=String(process.env.ICF_PUBLIC_URL||process.env.PUBLIC_SITE_URL||'https://icf-website.onrender.com').replace(/\/+$/,'');
-      const publicUrl=new URL('/live.html',base);
+      const publicUrl=new URL('/program-output.html',base);
       publicUrl.searchParams.set('slug',current.slug);
       publicUrl.searchParams.set('recording','1');
       const stamp=new Date().toISOString().replace(/[:.]/g,'-');
