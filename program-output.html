@@ -1,0 +1,51 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#020617">
+<title>ICF Gambia · Programme Feed</title>
+<script defer src="https://cdn.jsdelivr.net/npm/livekit-client@2.25.0/dist/livekit-client.umd.min.js"></script>
+<script defer src="/js/worship-viewer.js?v=20261130-02"></script>
+<style>
+*{box-sizing:border-box}
+html,body{margin:0;width:100%;height:100%;overflow:hidden;background:#020617;color:#fff;font-family:Inter,Arial,sans-serif}
+body{position:relative}
+.stage{position:absolute;inset:0;width:100%;height:100%;overflow:hidden;background:#020617;aspect-ratio:16/9}
+.stage>video{position:absolute;inset:0;width:100%;height:100%;object-fit:contain;background:#020617}
+#live-video{z-index:0;display:block;visibility:visible;opacity:1}
+#live-video[hidden]{display:block!important}
+#live-video-secondary{z-index:3;right:2%;bottom:6%;left:auto;top:auto;width:28%;height:30%;object-fit:cover;border:2px solid #fff;border-radius:8px}
+#live-video-secondary[hidden],#live-flyer[hidden]{display:none!important}
+#live-remote-cameras{position:absolute;inset:0;z-index:2;pointer-events:none;width:100%;height:100%;overflow:hidden}
+.live-remote-camera-tile{position:absolute;inset:0;width:100%;height:100%;overflow:hidden;background:#020617}
+.live-remote-camera-tile video{display:block;width:100%;height:100%;object-fit:contain;background:#020617}
+#live-flyer{position:absolute;inset:0;width:100%;height:100%;object-fit:contain;z-index:1}
+.live-slide-text{position:absolute;z-index:18;left:5%;right:5%;top:17%;bottom:18%;display:flex;align-items:center;justify-content:center;white-space:pre-wrap;overflow:hidden;overflow-wrap:anywhere;font-weight:750;line-height:1.18;text-shadow:0 2px 7px #0009;pointer-events:none;padding:0 3%}
+.live-slide-reference{position:absolute;z-index:18;left:5%;right:5%;bottom:5%;text-align:center;font-weight:700;text-shadow:0 2px 6px #000;pointer-events:none}
+.logo{position:absolute;z-index:20;top:3%;left:3%;max-width:14%;max-height:17%;object-fit:contain;filter:drop-shadow(0 2px 5px #000)}
+.logo[data-position=top-right]{left:auto;right:3%}.logo[data-position=bottom-left]{top:auto;bottom:3%}.logo[data-position=bottom-right]{top:auto;left:auto;right:3%;bottom:3%}
+.overlay{position:absolute;z-index:19;top:7%;left:8%;right:8%;text-align:center;font-weight:800;font-size:clamp(13px,1.7vw,22px);line-height:1.25;text-shadow:0 2px 7px #000;overflow:hidden;pointer-events:none}
+.verse{position:absolute;z-index:19;bottom:5%;left:5%;right:5%;padding:12px;background:#071329d9;border-radius:8px;text-align:center;font-size:clamp(12px,1.5vw,18px)}
+.program-title{position:absolute;z-index:24;left:3%;right:3%;bottom:2.8%;padding:clamp(8px,1.2vw,16px) clamp(12px,1.8vw,24px);max-width:72%;width:max-content;min-width:28%;border-left:4px solid #d6ad55;border-radius:3px;background:linear-gradient(90deg,rgba(3,12,27,.88),rgba(3,12,27,.58));font-family:Georgia,serif;font-size:clamp(15px,2.2vw,30px);font-weight:700;line-height:1.15;text-shadow:0 1px 4px #000;box-shadow:0 3px 16px #0004;pointer-events:none}
+.program-title:empty{display:none}
+.program-status{position:absolute;left:-10000px;width:1px;height:1px;overflow:hidden}
+</style>
+</head>
+<body>
+<div class="stage" data-mode="camera">
+<video id="live-video" autoplay playsinline muted></video>
+<video id="live-video-secondary" autoplay playsinline muted hidden></video>
+<div id="live-remote-cameras" aria-label="Additional live cameras"></div>
+<img id="live-flyer" alt="Published presentation flyer" hidden>
+<div id="live-slide" class="live-slide-text"></div>
+<div id="live-slide-reference" class="live-slide-reference"></div>
+<img id="live-logo" class="logo" alt="ICF broadcast logo" style="display:none">
+<div id="live-overlay" class="overlay"></div>
+<div id="live-verse" class="verse"></div>
+<div id="live-title" class="program-title"></div>
+<p id="live-description" class="program-status"></p>
+<div id="live-state" class="program-status" aria-live="polite">Connecting to ICF programme…</div>
+</div>
+</body>
+</html>
