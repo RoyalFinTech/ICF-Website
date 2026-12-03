@@ -7,6 +7,21 @@ module.exports = function registerAdminRoutes(app, deps) {
     PRIVATE_BUCKET, db
   } = deps;
 
+
+  function safePresentationBackground(value) {
+    const background=String(value||'').trim();
+    if (/^#[0-9a-f]{6}$/i.test(background)) return background;
+    const approvedGradients=new Set([
+      'linear-gradient(135deg,#0b1b36,#263f70)',
+      'linear-gradient(135deg,#201044,#56318a)',
+      'linear-gradient(135deg,#062d2a,#147d70)',
+      'linear-gradient(135deg,#3b101d,#812d42)',
+      'linear-gradient(135deg,#171923,#41485a)',
+      'linear-gradient(135deg,#4a3510,#b68b2e)'
+    ]);
+    return approvedGradients.has(background) ? background : '#071329';
+  }
+
   app.get('/api/admin/records', requireStorage, requireAdmin, async function (req,res) {
     try {
       const data = {};
@@ -287,7 +302,7 @@ function normalizedLiveKitUrl(){var raw=String(process.env.LIVEKIT_URL||'').trim
   app.patch('/api/admin/broadcast/sessions/:id/overlay',requireStorage,requireAdmin,async function(req,res){
     try{
       const b=req.body||{},raw=b.presentationConfig||{},mode=['camera','overlay','slide','flyer','split','ticker'].includes(raw.mode)?raw.mode:'camera';
-      const config={mode:mode,quality:['480p','720p','1080p'].includes(raw.quality)?raw.quality:'720p',orientation:raw.orientation==='portrait'?'portrait':'landscape',cameraLayout:['single','pip','split','grid'].includes(raw.cameraLayout)?raw.cameraLayout:'single',activeCamera:/^remote:[a-f0-9]{12}$/.test(String(raw.activeCamera||''))?raw.activeCamera:(raw.activeCamera==='camera2'?'camera2':'camera1'),background:/^#[0-9a-f]{6}$/i.test(String(raw.background||''))?raw.background:'#071329',
+      const config={mode:mode,quality:['480p','720p','1080p'].includes(raw.quality)?raw.quality:'720p',orientation:raw.orientation==='portrait'?'portrait':'landscape',cameraLayout:['single','pip','split','grid'].includes(raw.cameraLayout)?raw.cameraLayout:'single',activeCamera:/^remote:[a-f0-9]{12}$/.test(String(raw.activeCamera||''))?raw.activeCamera:(raw.activeCamera==='camera2'?'camera2':'camera1'),background:safePresentationBackground(raw.background),
         textColor:/^#[0-9a-f]{6}$/i.test(String(raw.textColor||''))?raw.textColor:'#ffffff',
         fontSize:Math.max(18,Math.min(64,Number(raw.fontSize)||34)),textAlign:['left','center','right'].includes(raw.textAlign)?raw.textAlign:'center',bibleAlign:['left','center','right'].includes(raw.bibleAlign)?raw.bibleAlign:'center',slideHorizontal:['left','center','right'].includes(raw.slideHorizontal)?raw.slideHorizontal:'center',slideVertical:['top','middle','bottom'].includes(raw.slideVertical)?raw.slideVertical:'middle',slideScale:Math.max(60,Math.min(160,Number(raw.slideScale)||100)),bibleTextScale:Math.max(60,Math.min(160,Number(raw.bibleTextScale)||100)),
         welcomeMode:['static','scroll','fade'].includes(raw.welcomeMode)?raw.welcomeMode:'static',welcomeDuration:Math.max(3,Math.min(120,Number(raw.welcomeDuration)||12)),welcomeRepeat:Math.max(1,Math.min(30,Math.floor(Number(raw.welcomeRepeat)||1))),
@@ -295,7 +310,7 @@ function normalizedLiveKitUrl(){var raw=String(process.env.LIVEKIT_URL||'').trim
         slideBody:String(raw.slideBody||'').slice(0,3000),slideReference:String(raw.slideReference||'').slice(0,180),
         slides:Array.isArray(raw.slides)?raw.slides.slice(0,60).map(function(s){return {type:['camera','overlay','slide','flyer','split','ticker'].includes(s.type)?s.type:'slide',kind:['hymn','slide','bible'].includes(s.kind)?s.kind:'slide',
           title:String(s.title||'').slice(0,180),body:String(s.body||'').slice(0,3000),reference:String(s.reference||'').slice(0,180),
-          background:/^#[0-9a-f]{6}$/i.test(String(s.background||''))?s.background:'#071329',textColor:/^#[0-9a-f]{6}$/i.test(String(s.textColor||''))?s.textColor:'#ffffff',
+          background:safePresentationBackground(s.background),textColor:/^#[0-9a-f]{6}$/i.test(String(s.textColor||''))?s.textColor:'#ffffff',
           fontSize:Math.max(18,Math.min(64,Number(s.fontSize)||34)),textAlign:['left','center','right'].includes(s.textAlign)?s.textAlign:'center',slideHorizontal:['left','center','right'].includes(s.slideHorizontal)?s.slideHorizontal:'center',slideVertical:['top','middle','bottom'].includes(s.slideVertical)?s.slideVertical:'middle',slideScale:Math.max(60,Math.min(160,Number(s.slideScale)||100)),bibleTextScale:Math.max(60,Math.min(160,Number(s.bibleTextScale)||100)),
           scroll:s.scroll===true,scrollDuration:Math.max(3,Math.min(120,Number(s.scrollDuration)||18)),scrollRepeat:Math.max(0,Math.min(30,Math.floor(Number(s.scrollRepeat)||0))),welcomeMode:['static','scroll','fade'].includes(s.welcomeMode)?s.welcomeMode:'static',welcomeDuration:Math.max(3,Math.min(120,Number(s.welcomeDuration)||12)),welcomeRepeat:Math.max(1,Math.min(30,Math.floor(Number(s.welcomeRepeat)||1))),flyerUrl:String(s.flyerUrl||'').slice(0,1200)};}):[],slideIndex:Math.max(0,Math.min(59,Number(raw.slideIndex)||0))};
       const logoUrl=String(b.logoUrl||'').trim().slice(0,1000);const logoPosition=['top-left','top-right','bottom-left','bottom-right'].includes(b.logoPosition)?b.logoPosition:'top-left';
