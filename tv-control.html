@@ -1,0 +1,27 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>ICF Gambia · TV Remote Controls</title><style>
+*{box-sizing:border-box}body{margin:0;background:#071329;color:#fff;font:15px Inter,Arial,sans-serif;padding:22px}.brand{color:#e7bd45;font-size:12px;letter-spacing:.13em;font-weight:800}h1{margin:8px 0 4px;font-size:25px}p{color:#b9c8dc;line-height:1.5}.status{padding:12px;border:1px solid #314766;border-radius:10px;background:#102344;margin:18px 0}.group{background:#102344;border:1px solid #263d60;border-radius:12px;padding:16px;margin:14px 0}.group h2{font-size:15px;margin:0 0 12px;color:#f0c94e}.buttons{display:grid;grid-template-columns:1fr 1fr;gap:9px}button,.upload{border:1px solid #526a8b;border-radius:9px;background:#1b3a63;color:white;padding:13px 10px;font-weight:750;font-size:14px;cursor:pointer;text-align:center}button.primary{background:#d6a72c;color:#101827;border-color:#e9c65d}button:disabled{opacity:.45}.upload{display:block;margin-top:10px}input[type=file]{display:none}select{width:100%;padding:11px;background:#091a32;color:#fff;border:1px solid #526a8b;border-radius:8px;margin-top:8px}small{color:#9eb0ca;display:block;margin-top:10px;line-height:1.45}.footer{font-size:11px;color:#8398b8;margin-top:20px}
+</style></head><body><div class="brand">ICF GAMBIA · SOLUTION CENTRE</div><h1>TV / HDMI Remote Controls</h1><p>Control what is projected on the television without stopping the broadcast or affecting the cloud recording.</p><div class="status" id="status">Connecting to the TV output…</div>
+<section class="group"><h2>LIVE PROJECTION</h2><div class="buttons"><button class="primary" id="pause">Ⅱ Pause TV picture</button><button id="resume">▶ Resume live picture</button><button id="sound">🔊 Enable TV sound</button><button id="fullscreen">⛶ Full screen TV</button></div><small>Pause affects only the picture on this TV output. The live broadcast, viewers and cloud recording continue.</small></section>
+<section class="group"><h2>FALLBACK DISPLAY</h2><label class="upload" for="image">＋ Upload flyer / announcement image</label><input id="image" type="file" accept="image/png,image/jpeg,image/webp"><label for="placement">Image placement</label><select id="placement"><option value="contain">Centre · fit whole image</option><option value="cover">Full screen · fill TV</option><option value="left">Left side</option><option value="right">Right side</option></select><div class="buttons" style="margin-top:10px"><button class="primary" id="show">Display uploaded image</button><button id="hide">Remove fallback image</button></div><small>Images are uploaded to the existing ICF public media storage. They do not require a new database table.</small></section>
+<div class="footer">ICF Gambia Worship &amp; Broadcast Studio · TV controls operate independently of the public livestream.</div>
+<script>
+(function(){
+ var channel=('BroadcastChannel' in window)?new BroadcastChannel('icf-tv-output-control'):null,latestImage='',token=localStorage.getItem('icf_admin_token')||'',status=document.getElementById('status');
+ function send(type,data){if(channel)channel.postMessage(Object.assign({type:type},data||{}));else status.textContent='This browser does not support the TV remote channel. Open the TV output from the Studio again.';}
+ function setStatus(t){status.textContent=t;}
+ document.getElementById('pause').onclick=function(){send('PAUSE');setStatus('TV picture paused. The broadcast and recording are still running.');};
+ document.getElementById('resume').onclick=function(){send('RESUME');setStatus('Live picture resumed on the TV.');};
+ document.getElementById('sound').onclick=function(){send('SOUND');setStatus('Sound enable command sent to the TV output.');};
+ document.getElementById('fullscreen').onclick=function(){send('FULLSCREEN');setStatus('Fullscreen command sent.');};
+ document.getElementById('hide').onclick=function(){send('HIDE_FALLBACK');setStatus('Fallback image removed. Live picture restored.');};
+ document.getElementById('image').addEventListener('change',async function(){
+  var file=this.files&&this.files[0];if(!file)return;if(!/^image\/(png|jpeg|webp)$/.test(file.type)){setStatus('Choose a PNG, JPEG or WebP image.');return;}if(file.size>15*1024*1024){setStatus('Image must be 15 MB or smaller.');return;}
+  setStatus('Uploading image to ICF media storage…');
+  try{var fd=new FormData();fd.append('file',file);var response=await fetch('/api/admin/uploads?bucket=church-public',{method:'POST',headers:{Authorization:'Bearer '+token},body:fd});var data=await response.json();if(!response.ok||!data.url)throw new Error(data.error||'Upload failed');latestImage=data.url;setStatus('Image uploaded. Choose placement, then click Display uploaded image.');}
+  catch(e){setStatus('Upload failed: '+e.message);}
+ });
+ document.getElementById('show').onclick=function(){if(!latestImage){setStatus('Upload an image first.');return;}send('SHOW_FALLBACK',{url:latestImage,fit:document.getElementById('placement').value});setStatus('Fallback image sent to the TV output.');};
+ if(channel){channel.onmessage=function(e){if(e.data&&e.data.type==='TV_READY')setStatus('Connected · TV output is ready for remote control.');};send('PING');}else setStatus('BroadcastChannel is unavailable in this browser.');
+})();
+</script></body></html>
