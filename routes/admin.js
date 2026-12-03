@@ -462,9 +462,10 @@ function normalizedLiveKitUrl(){var raw=String(process.env.LIVEKIT_URL||'').trim
       if(!b2)throw new Error('Backblaze recording storage is no longer configured.');
       const {S3Client,HeadObjectCommand}=require('@aws-sdk/client-s3');
       const storageClient=new S3Client({region:b2.region,endpoint:b2.endpoint,forcePathStyle:b2.force_path_style,credentials:{accessKeyId:b2.access_key,secretAccessKey:b2.secret}});
+      const archiveBucket=row.storage_bucket||b2.bucket;
       let head=null,lastStorageError=null;
       for(let attempt=0;attempt<4;attempt++){
-        try{head=await storageClient.send(new HeadObjectCommand({Bucket:row.storage_bucket,Key:row.storage_path}));break;}
+        try{head=await storageClient.send(new HeadObjectCommand({Bucket:archiveBucket,Key:row.storage_path}));break;}
         catch(storageError){lastStorageError=storageError;if(attempt<3)await new Promise(function(resolve){setTimeout(resolve,1500);});}
       }
       if(!head||!(Number(head.ContentLength)>0))throw new Error('LiveKit finished, but the MP4 is missing, empty or not yet verifiable in private storage: '+String(lastStorageError&&lastStorageError.message||'object not found'));
