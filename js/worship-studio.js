@@ -81,7 +81,7 @@ async function startPreview(){
       var liveVideo=tracks[0];
       if(liveVideo.readyState!=='live')throw new Error('The camera stopped before it could be published. Reopen the preview and try again.');
       videoTrack=new LivekitClient.LocalVideoTrack(liveVideo);
-      await room.localParticipant.publishTrack(videoTrack,{name:'icf-camera-main',stream:'icf-program-av'});
+      await room.localParticipant.publishTrack(videoTrack,{name:'icf-camera-main',stream:'icf-program-av',videoEncoding:{maxBitrate:1800000,maxFramerate:30,priority:'high'},degradationPreference:'maintain-framerate',simulcast:false});
       var micTrack=mainStream.getAudioTracks()[0];
       if(micTrack){audioTrack=new LivekitClient.LocalAudioTrack(micTrack);await room.localParticipant.publishTrack(audioTrack,{name:'icf-microphone',stream:'icf-program-av'});}
     }
