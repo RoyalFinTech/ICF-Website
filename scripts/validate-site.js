@@ -16,6 +16,15 @@ const cameraClientSource = fs.readFileSync(path.join(ROOT, 'js/camera-join.js'),
 const worshipStudioSource = fs.readFileSync(path.join(ROOT, 'js/worship-studio.js'), 'utf8');
 const worshipViewerSource = fs.readFileSync(path.join(ROOT, 'js/worship-viewer.js'), 'utf8');
 const broadcastRoutesSource = fs.readFileSync(path.join(ROOT, 'routes/admin.js'), 'utf8');
+const approvedThemeBackgrounds = [
+  'linear-gradient(135deg,#0b1b36,#263f70)',
+  'linear-gradient(135deg,#201044,#56318a)',
+  'linear-gradient(135deg,#062d2a,#147d70)',
+  'linear-gradient(135deg,#3b101d,#812d42)',
+  'linear-gradient(135deg,#171923,#41485a)',
+  'linear-gradient(135deg,#4a3510,#b68b2e)'
+];
+if (!broadcastRoutesSource.includes('function safePresentationBackground(value)') || !broadcastRoutesSource.includes('background:safePresentationBackground(raw.background)') || !broadcastRoutesSource.includes('background:safePresentationBackground(s.background)') || approvedThemeBackgrounds.some(function (theme) { return !broadcastRoutesSource.includes(theme); })) throw new Error('Approved Bible gradient themes must survive both broadcast and saved-slide validation.');
 const tvControlSource = fs.readFileSync(path.join(ROOT, 'tv-control.html'), 'utf8');
 const congregationOutputSource = fs.readFileSync(path.join(ROOT, 'congregation-output.html'), 'utf8');
 for (const [name, source] of [['phone camera client',cameraClientSource],['worship studio client',worshipStudioSource],['public worship viewer',worshipViewerSource],['broadcast admin routes',broadcastRoutesSource]]) {
