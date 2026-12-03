@@ -96,6 +96,7 @@
     if (typeof window.toast === 'function') window.toast('Could not save',message,'error');
     else showErrorCard('Could not save',message);
   }
+  function cloneRecords(records) { return JSON.parse(JSON.stringify(records || [])); }
   function sync(collection, records) {
     if (!getToken() || collections.indexOf(collection) < 0) return Promise.resolve({ok:true});
     var next = records;
@@ -106,7 +107,7 @@
     next = next.filter(function (record) { return record && typeof record.id === 'string' && record.id; });
     var previous = Array.isArray(persisted[collection]) ? persisted[collection] : null;
     if (!previous) return Promise.resolve(request('/admin/records/' + encodeURIComponent(collection),{method:'GET'},45000).then(function (rows) {
-      persisted[collection] = Array.isArray(rows) ? rows.slice() : [];
+      persisted[collection] = cloneRecords(Array.isArray(rows) ? rows : []);
       return sync(collection,next);
     })).then(function (value) { return value; });
     var before = new Map(previous.map(function (record) { return [record.id,record]; }));
@@ -123,7 +124,7 @@
     queues[collection] = (queues[collection] || Promise.resolve()).then(function () {
       return jobs.reduce(function (chain,job) { return chain.then(job); },Promise.resolve());
     }).then(function () {
-      persisted[collection] = next.slice();
+      persisted[collection] = cloneRecords(next);
       return {ok:true};
     }).catch(function (error) {
       notifyError(error);
@@ -188,8 +189,8 @@
         }
       }
       originalSet(key,value);
-      if (Array.isArray(value)) persisted[key] = value.slice();
-      else if (value && typeof value === 'object' && (key === 'siteSettings' || key === 'livestream')) persisted[key] = [Object.assign({id:'singleton'},value)];
+      if (Array.isArray(value)) persisted[key] = cloneRecords(value);
+      else if (value && typeof value === 'object' && (key === 'siteSettings' || key === 'livestream')) persisted[key] = cloneRecords([Object.assign({id:'singleton'},value)]);
     });
     refreshViews();
   }
