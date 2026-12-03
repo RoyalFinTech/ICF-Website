@@ -12,7 +12,7 @@
  function setStatus(t){status.textContent=t;}
  document.getElementById('pause').onclick=function(){send('PAUSE');setStatus('TV picture paused. The broadcast and recording are still running.');};
  document.getElementById('resume').onclick=function(){send('RESUME');setStatus('Live picture resumed on the TV.');};
- document.getElementById('sound').onclick=function(){send('SOUND');setStatus('Sound enable command sent to the TV output.');};
+ document.getElementById('sound').onclick=function(){send('SOUND_TOGGLE');setStatus('TV sound toggle command sent. First-time sound activation may require one click on the TV output itself.');};
  document.getElementById('fullscreen').onclick=function(){send('FULLSCREEN');setStatus('Fullscreen command sent.');};
  document.getElementById('hide').onclick=function(){send('HIDE_FALLBACK');setStatus('Fallback image removed. Live picture restored.');};
  document.getElementById('image').addEventListener('change',async function(){
