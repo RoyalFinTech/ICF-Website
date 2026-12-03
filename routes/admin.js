@@ -411,7 +411,7 @@ function normalizedLiveKitUrl(){var raw=String(process.env.LIVEKIT_URL||'').trim
         egress_id:egress.egress_id,status:'active',updated_at:new Date().toISOString()
       }).eq('id',row.id).select('id,status,storage_path,started_at').single();
       if(saved.error)throw saved.error;
-      const sessionStatus=await db().from('broadcast_sessions').update({recording_status:'cloud_recording',updated_at:new Date().toISOString()}).eq('id',current.id);if(sessionStatus.error)throw sessionStatus.error;
+      const sessionStatus=await db().from('broadcast_sessions').update({recording_status:'recording',updated_at:new Date().toISOString()}).eq('id',current.id);if(sessionStatus.error)throw sessionStatus.error;
       res.set('Cache-Control','no-store');
       res.status(201).json({recording:saved.data,egressStatus:egress.status,cloud:true});
     }catch(e){
@@ -422,6 +422,7 @@ function normalizedLiveKitUrl(){var raw=String(process.env.LIVEKIT_URL||'').trim
     }
   });
   app.post('/api/admin/broadcast/sessions/:id/recording/stop',requireStorage,requireAdmin,async function(req,res){
+    let recoveryRow=null;
     try{
       const requestedRecordingId=String((req.body||{}).recordingId||'').trim();
       let recordingQuery=db().from('broadcast_recordings').select('*');
@@ -431,7 +432,7 @@ function normalizedLiveKitUrl(){var raw=String(process.env.LIVEKIT_URL||'').trim
       const r=await recordingQuery.in('status',allowedStatuses).order('started_at',{ascending:false}).limit(1).maybeSingle();
       if(r.error)throw r.error;
       if(!r.data)return res.json({stopped:true,alreadyStopped:true});
-      const row=r.data;
+      const row=r.data;recoveryRow=row;
       if(!row.egress_id)throw new Error('The cloud recording has no LiveKit Egress ID. Keep this record for administrator recovery.');
       if(row.status!=='stopping'){
         const marked=await db().from('broadcast_recordings').update({status:'stopping',updated_at:new Date().toISOString()}).eq('id',row.id);
@@ -485,9 +486,9 @@ function normalizedLiveKitUrl(){var raw=String(process.env.LIVEKIT_URL||'').trim
     }catch(e){
       const failureMessage=String(e&&e.message||'Cloud recording finalization failed').slice(0,500),terminalEgressFailure=/EGRESS_(FAILED|ABORTED|LIMIT_REACHED)/i.test(failureMessage),updatedAt=new Date().toISOString();
       try{
-        const savedFailure=await db().from('broadcast_recordings').update({status:terminalEgressFailure?'failed':'stopping',error_message:failureMessage,updated_at:updatedAt}).eq('broadcast_session_id',req.params.id).in('status',['starting','active','stopping']);
+        const savedFailure=await db().from('broadcast_recordings').update({status:terminalEgressFailure?'failed':'stopping',error_message:failureMessage,updated_at:updatedAt}).eq('id',recoveryRow&&recoveryRow.id||'__missing_recording__').in('status',['starting','active','stopping']);
         if(savedFailure.error)console.error('Could not persist cloud recording finalization details:',savedFailure.error.message);
-        if(terminalEgressFailure){const sessionFailure=await db().from('broadcast_sessions').update({recording_status:'failed',updated_at:updatedAt}).eq('id',req.params.id);if(sessionFailure.error)console.error('Could not update failed cloud recording session status:',sessionFailure.error.message);}
+        if(terminalEgressFailure){const sessionFailure=await db().from('broadcast_sessions').update({recording_status:'failed',updated_at:updatedAt}).eq('id',recoveryRow&&recoveryRow.broadcast_session_id||'__missing_session__');if(sessionFailure.error)console.error('Could not update failed cloud recording session status:',sessionFailure.error.message);}
       }catch(persistError){console.error('Cloud recording failure state persistence failed:',persistError.message);}
       console.error('Cloud recording stop failed:',failureMessage);
       fail(res,503,terminalEgressFailure?'LiveKit reported a terminal recording failure. The failed attempt and reason have been saved in the archive.':'The MP4 is not verified yet. The recording remains available for a finalization retry; keep the service open and retry Stop & Save.');
