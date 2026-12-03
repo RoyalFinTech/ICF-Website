@@ -1139,16 +1139,35 @@ function renderEvents(filter){
 }
 
 /* ── Contact ── */
-function submitContactForm(){
+async function submitContactForm(){
+  if(submitContactForm.pending)return;
   const n=(document.getElementById('contact-name')||{value:''}).value.trim();
   const e=(document.getElementById('contact-email')||{value:''}).value.trim();
+  const phone=(document.getElementById('contact-phone')||{value:''}).value.trim();
+  const subject=(document.getElementById('contact-subject')||{value:'general'}).value;
   const m=(document.getElementById('contact-message')||{value:''}).value.trim();
   if(!n){toast('Please enter your name','','error');return}
-  if(!e){toast('Please enter your email','','error');return}
+  if(!/^[^\\s@]+@[^\\s@]+\\.[^\\s@]+$/.test(e)){toast('Please enter a valid email address','','error');return}
   if(!m){toast('Please enter a message','','error');return}
-  ['contact-name','contact-email','contact-phone','contact-message'].forEach(id=>{const el=document.getElementById(id);if(el)el.value=''});
-  toast('Message sent! ✉️','We will get back to you soon.','success');
+  if(m.length>5000){toast('Your message is too long','Please keep it under 5,000 characters.','error');return}
+  const form=document.getElementById('contact-form');
+  const button=form&&form.querySelector('button[onclick="submitContactForm()"]');
+  submitContactForm.pending=true;
+  if(button){button.disabled=true;button.dataset.originalText=button.textContent;button.textContent='Sending…';}
+  try{
+    const response=await fetch('/api/public/contactMessages',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({name:n,email:e,phone:phone,subject:subject,message:m})});
+    let result={};try{result=await response.json()}catch(_){}
+    if(!response.ok)throw new Error(result.error||'Your message could not be sent. Please try again.');
+    ['contact-name','contact-email','contact-phone','contact-message'].forEach(id=>{const el=document.getElementById(id);if(el)el.value=''});
+    toast('Message sent! ✉️','Your message has been received by the church office.','success');
+  }catch(error){
+    toast('Message not sent',error.message||'Please check your connection and try again.','error');
+  }finally{
+    submitContactForm.pending=false;
+    if(button){button.disabled=false;button.textContent=button.dataset.originalText||'✉️ Send Message';delete button.dataset.originalText;}
+  }
 }
+submitContactForm.pending=false;
 
 /* ── Password Strength ── */
 function checkPasswordStrength(pw){
