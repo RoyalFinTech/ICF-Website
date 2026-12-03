@@ -68,8 +68,11 @@ for (const endpoint of [
   "'/admin/uploads?bucket='"
 ]) if (!apiRoutes.bridge.includes(endpoint)) throw new Error('Frontend is not connected to API endpoint: ' + endpoint);
 if (!apiRoutes.bridge.includes("request('/admin/records/' + encodeURIComponent(collection)") ||
-    !apiRoutes.bridge.includes("method:'PUT',body:payload")) {
-  throw new Error('Admin changes must persist through the protected records API.');
+    !apiRoutes.bridge.includes("request('/admin/records/' + encodeURIComponent(collection) + '/' + encodeURIComponent(id)") ||
+    !apiRoutes.bridge.includes("method:'PUT',body:record") ||
+    !apiRoutes.bridge.includes("method:'DELETE'") ||
+    !apiRoutes.bridge.includes("persisted[collection]")) {
+  throw new Error('Admin changes must use protected record-level writes and deletes.');
 }
 
 
