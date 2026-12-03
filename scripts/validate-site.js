@@ -93,7 +93,7 @@ if (!themeAdminSource.includes('icf-theme-poster-file') || !themeAdminSource.inc
 if (!themeAdminSource.includes('const pending=DB.set(\"siteSettings\"') || themeAdminSource.includes('previewIcfThemeSettings(){saveIcfThemeSettings();}')) throw new Error('Ribbon toggle must save once and preview controls must not trigger hidden publishes.');
 if (!themeAdminSource.includes('toggleIcfThemeRibbon(false)') || !themeAdminSource.includes('toggleIcfThemeRibbon(true)') || !themeAdminSource.includes('s.enabled===false')) throw new Error('Top scrolling ribbon enable/disable controls are incomplete.');
 if (!themeAdminSource.includes('heroEnabled') || !themeAdminSource.includes('description') || !themeAdminSource.includes('icf-theme-ticker')) throw new Error('Theme slider text and visibility controls are incomplete.');
-if (!themeBridgeSource.includes('window.ICFAdminRequest = request') || !themeBridgeSource.includes('return sync(key,value)')) throw new Error('Admin theme publishing cannot await the authenticated API save.');
+if (!themeBridgeSource.includes('window.ICFAdminRequest = request') || !themeBridgeSource.includes('return sync(key,value)') || !themeBridgeSource.includes('return { ok:false, error:error }')) throw new Error('Admin theme publishing cannot await the authenticated API save.');
 if (!themeNavSource.includes('DECEMBER THEME: GRATITUDE FOR 2026')) throw new Error('Static top ribbon fallback still displays the previous month.');
 if (!/worship-studio\.js\?v=\d{8}-\d+/.test(html)) throw new Error('Worship Studio client script is not linked or cache-busted.');
 if (!html.includes('/favicon.png')) throw new Error('External favicon is not linked.');

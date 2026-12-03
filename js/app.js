@@ -84,7 +84,7 @@ async function saveIcfThemeSettings(){
   const settings=DB.get("siteSettings",{});
   const next={...settings,icfThemeSlider:value};
   const saved=DB.set("siteSettings",next);
-  if(saved&&typeof saved.then==="function")await saved;
+  if(saved&&typeof saved.then==="function"){const result=await saved;if(result&&result.ok===false)throw (result.error||new Error("The theme could not be saved to the server."));}
   const input=field("icf-theme-slide1");if(input)input.value=value.slide1;
   const fileInput=field("icf-theme-poster-file");if(fileInput)fileInput.value="";
   icfApplyThemeSettings();
@@ -102,7 +102,7 @@ async function toggleIcfThemeRibbon(enabled){
  icfApplyThemeSettings();
  const state=document.getElementById("icf-theme-ribbon-state");
  if(state)state.textContent=value.enabled?"Enabled":"Disabled";
- try{if(pending&&typeof pending.then==="function")await pending;toast(value.enabled?"Scrolling ribbon enabled":"Scrolling ribbon disabled",value.enabled?"The announcement is visible at the top of the website.":"The announcement is hidden across the website.","success");}
+ try{if(pending&&typeof pending.then==="function"){const result=await pending;if(result&&result.ok===false)throw (result.error||new Error("The ribbon setting could not be saved."));}toast(value.enabled?"Scrolling ribbon enabled":"Scrolling ribbon disabled",value.enabled?"The announcement is visible at the top of the website.":"The announcement is hidden across the website.","success");}
  catch(error){toast("Could not update ribbon",error.message||"Please retry.","error");}
 }
 function icfApplyThemeSettings(){
