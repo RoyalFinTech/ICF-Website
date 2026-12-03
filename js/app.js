@@ -77,7 +77,7 @@ async function saveIcfThemeSettings(){
    if(!/^image\/(jpeg|png|webp)$/i.test(file.type)||!file.size||file.size>15*1024*1024)throw new Error("Choose a valid JPG, PNG or WEBP poster no larger than 15 MB.");
    if(!window.ICFAdminRequest)throw new Error("The secure admin upload service is not ready. Refresh the page and try again.");
    const form=new FormData();form.append("file",file,file.name);
-   const uploaded=await window.ICFAdminRequest("/admin/uploads?bucket=church-public",{method:"POST",body:form});
+   const uploaded=await window.ICFAdminRequest("/admin/uploads?bucket=church-public",{method:"POST",body:form},60000);
    if(!uploaded.url||!/^https:\/\//i.test(uploaded.url))throw new Error("The poster upload did not return a secure public image URL.");
    value.slide1=uploaded.url;
   }

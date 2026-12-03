@@ -34,10 +34,11 @@
       options.body = JSON.stringify(options.body);
     }
     if (getToken() && !headers.Authorization) headers.Authorization = 'Bearer ' + getToken();
-    var controller = typeof AbortController !== 'undefined' ? new AbortController() : null;
-    var timeoutMs = typeof timeoutOverrideMs === 'number' ? timeoutOverrideMs : 8000;
-    var timeoutId = controller ? window.setTimeout(function () { controller.abort(); }, timeoutMs) : null;
-    if (controller && !options.signal) options.signal = controller.signal;
+    var controller = typeof AbortController !== 'undefined' && !options.signal ? new AbortController() : null;
+    var timeoutMs = typeof timeoutOverrideMs === 'number' ? timeoutOverrideMs : 15000;
+    var timedOut = false;
+    var timeoutId = controller ? window.setTimeout(function () { timedOut = true; controller.abort(); }, timeoutMs) : null;
+    if (controller) options.signal = controller.signal;
     return fetch(API + url,Object.assign({},options,{headers:headers})).then(function (response) {
       return response.text().then(function (raw) {
         var data = {};
@@ -45,6 +46,13 @@
         if (!response.ok) { var error = new Error(data.error || 'Request failed (' + response.status + ').'); error.status = response.status; throw error; }
         return data;
       });
+    }).catch(function (error) {
+      if (timedOut || (error && error.name === 'AbortError' && timeoutId)) {
+        var timeoutError = new Error('The server took longer than ' + Math.round(timeoutMs / 1000) + ' seconds to respond. Your changes may not have been saved; please retry.');
+        timeoutError.code = 'ICF_REQUEST_TIMEOUT';
+        throw timeoutError;
+      }
+      throw error;
     }).finally(function () {
       if (timeoutId) window.clearTimeout(timeoutId);
     });
@@ -98,7 +106,7 @@
       }
     }
     queues[collection] = (queues[collection] || Promise.resolve()).then(function () {
-      return request('/admin/records/' + encodeURIComponent(collection),{method:'PUT',body:payload});
+      return request('/admin/records/' + encodeURIComponent(collection),{method:'PUT',body:payload},45000);
     }).catch(function (error) { notifyError(error); return { ok:false, error:error }; });
     return queues[collection];
   }
