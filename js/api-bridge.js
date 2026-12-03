@@ -22,6 +22,7 @@
   var originalPush = DB.push.bind(DB);
   var originalRemove = DB.remove.bind(DB);
   var queues = Object.create(null);
+  var persisted = Object.create(null);
 
   function getToken() { return localStorage.getItem(TOKEN) || ''; }
   window.ICFAdminRequest = request;
@@ -96,37 +97,57 @@
     else showErrorCard('Could not save',message);
   }
   function sync(collection, records) {
-    if (!getToken() || collections.indexOf(collection) < 0) return Promise.resolve();
-    var payload = records;
-    if (!Array.isArray(payload)) {
-      if ((collection === 'siteSettings' || collection === 'livestream') && payload && typeof payload === 'object') {
-        payload = [Object.assign({ id: 'singleton' }, payload)];
-      } else {
-        payload = [];
-      }
+    if (!getToken() || collections.indexOf(collection) < 0) return Promise.resolve({ok:true});
+    var next = records;
+    if (!Array.isArray(next)) {
+      if ((collection === 'siteSettings' || collection === 'livestream') && next && typeof next === 'object') next = [Object.assign({id:'singleton'},next)];
+      else next = [];
     }
+    next = next.filter(function (record) { return record && typeof record.id === 'string' && record.id; });
+    var previous = Array.isArray(persisted[collection]) ? persisted[collection] : null;
+    if (!previous) return Promise.resolve(request('/admin/records/' + encodeURIComponent(collection),{method:'GET'},45000).then(function (rows) {
+      persisted[collection] = Array.isArray(rows) ? rows.slice() : [];
+      return sync(collection,next);
+    })).then(function (value) { return value; });
+    var before = new Map(previous.map(function (record) { return [record.id,record]; }));
+    var after = new Map(next.map(function (record) { return [record.id,record]; }));
+    var jobs = [];
+    after.forEach(function (record,id) {
+      if (!before.has(id) || JSON.stringify(before.get(id)) !== JSON.stringify(record)) {
+        jobs.push(function () { return request('/admin/records/' + encodeURIComponent(collection) + '/' + encodeURIComponent(id),{method:'PUT',body:record},45000); });
+      }
+    });
+    before.forEach(function (_record,id) {
+      if (!after.has(id)) jobs.push(function () { return request('/admin/records/' + encodeURIComponent(collection) + '/' + encodeURIComponent(id),{method:'DELETE'},45000); });
+    });
     queues[collection] = (queues[collection] || Promise.resolve()).then(function () {
-      return request('/admin/records/' + encodeURIComponent(collection),{method:'PUT',body:payload},45000);
-    }).catch(function (error) { notifyError(error); return { ok:false, error:error }; });
+      return jobs.reduce(function (chain,job) { return chain.then(job); },Promise.resolve());
+    }).then(function () {
+      persisted[collection] = next.slice();
+      return {ok:true};
+    }).catch(function (error) {
+      notifyError(error);
+      showErrorCard('Changes not saved',error.message || 'Please refresh and try again.');
+      return {ok:false,error:error};
+    });
     return queues[collection];
   }
   DB.set = function (key,value) {
     originalSet(key,value);
     if (collections.indexOf(key) !== -1 && getToken()) return sync(key,value);
-    return Promise.resolve();
+    return Promise.resolve({ok:true});
   };
   DB.push = function (key,item) {
     var result = originalPush(key,item);
-    if (getToken() && collections.indexOf(key) !== -1) {
-      sync(key, originalGet(key, []));
-    } else if (!getToken() && ['prayers','baptisms','contactMessages'].indexOf(key) !== -1) {
-      request('/public/' + encodeURIComponent(key),{method:'POST',body:item}).catch(notifyError);
-    }
-    return result;
+    if (getToken() && collections.indexOf(key) !== -1) return sync(key,originalGet(key,[])).then(function (saved) { return saved.ok===false ? saved : result; });
+    if (!getToken() && ['prayers','baptisms','contactMessages'].indexOf(key) !== -1) return request('/public/' + encodeURIComponent(key),{method:'POST',body:item}).catch(notifyError);
+    return Promise.resolve(result);
   };
   DB.remove = function (key) {
+    var existing=originalGet(key,[]);
     originalRemove(key);
-    if (collections.indexOf(key) !== -1 && getToken()) sync(key,[]);
+    if (collections.indexOf(key) !== -1 && getToken()) return sync(key,[]);
+    return Promise.resolve({ok:true});
   };
 
   function refreshViews() {
@@ -167,6 +188,8 @@
         }
       }
       originalSet(key,value);
+      if (Array.isArray(value)) persisted[key] = value.slice();
+      else if (value && typeof value === 'object' && (key === 'siteSettings' || key === 'livestream')) persisted[key] = [Object.assign({id:'singleton'},value)];
     });
     refreshViews();
   }

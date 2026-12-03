@@ -40,6 +40,31 @@ module.exports = function registerAdminRoutes(app, deps) {
     try { res.json(await readCollection(req.params.collection)); }
     catch (error) { console.error('Collection read failed:',error.message); fail(res,503,'Could not load records.'); }
   });
+
+  app.put('/api/admin/records/:collection/:recordId', requireStorage, requireAdmin, async function (req,res) {
+    const collection=req.params.collection, recordId=String(req.params.recordId||'');
+    if(!validCollection(collection))return fail(res,404,'Unknown record collection.');
+    if(!recordId||recordId.length>150)return fail(res,400,'Invalid record ID.');
+    try{
+      const record=normalizeRecord(req.body);
+      if(record.id!==recordId)return fail(res,400,'Record ID does not match the URL.');
+      const saved=await db().from('app_records').upsert({collection:collection,record_id:recordId,data:record,updated_at:new Date().toISOString()},{onConflict:'collection,record_id'}).select('data').single();
+      if(saved.error)throw saved.error;
+      res.json({record:saved.data.data});
+    }catch(error){console.error('Record save failed:',error.message);fail(res,503,'Could not save this record. Please retry.');}
+  });
+  app.delete('/api/admin/records/:collection/:recordId', requireStorage, requireAdmin, async function (req,res) {
+    const collection=req.params.collection, recordId=String(req.params.recordId||'');
+    if(!validCollection(collection))return fail(res,404,'Unknown record collection.');
+    if(!recordId||recordId.length>150)return fail(res,400,'Invalid record ID.');
+    try{
+      const removed=await db().from('app_records').delete().eq('collection',collection).eq('record_id',recordId).select('record_id').maybeSingle();
+      if(removed.error)throw removed.error;
+      if(!removed.data)return fail(res,404,'Record not found.');
+      res.json({deleted:true,id:recordId});
+    }catch(error){console.error('Record delete failed:',error.message);fail(res,503,'Could not delete this record. Please retry.');}
+  });
+
   app.put('/api/admin/records/:collection', requireStorage, requireAdmin, async function (req,res) {
     const collection = req.params.collection;
     if (!validCollection(collection)) return fail(res,404,'Unknown record collection.');
