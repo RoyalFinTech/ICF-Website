@@ -129,7 +129,7 @@
     }).catch(function (error) {
       notifyError(error);
       showErrorCard('Changes not saved',error.message || 'Please refresh and try again.');
-      return {ok:false,error:error};
+      return { ok:false, error:error };
     });
     return queues[collection];
   }
