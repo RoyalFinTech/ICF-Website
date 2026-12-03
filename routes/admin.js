@@ -376,7 +376,7 @@ function normalizedLiveKitUrl(){var raw=String(process.env.LIVEKIT_URL||'').trim
     }catch(e){console.error('Cloud recording history failed:',e.message);fail(res,503,'Could not load cloud recording history.');}
   });
   app.post('/api/admin/broadcast/sessions/:id/recording/start',requireStorage,requireAdmin,async function(req,res){
-    let row=null;
+    let row=null,startedEgressId=null;
     try{
       const b2=b2RecordingConfig();
       if(!b2)return fail(res,503,'Cloud recording storage is not configured. Check B2_S3_ACCESS_KEY_ID, B2_S3_SECRET_ACCESS_KEY, B2_BUCKET_NAME, B2_S3_REGION and B2_S3_ENDPOINT in Render.');
@@ -404,6 +404,7 @@ function normalizedLiveKitUrl(){var raw=String(process.env.LIVEKIT_URL||'').trim
         file_outputs:[{file_type:1,filepath:objectPath,s3:b2}],
         preset:0
       });
+      startedEgressId=egress.egress_id;
       const saved=await db().from('broadcast_recordings').update({
         egress_id:egress.egress_id,status:'active',updated_at:new Date().toISOString()
       }).eq('id',row.id).select('id,status,storage_path,started_at').single();
@@ -412,7 +413,7 @@ function normalizedLiveKitUrl(){var raw=String(process.env.LIVEKIT_URL||'').trim
       res.set('Cache-Control','no-store');
       res.status(201).json({recording:saved.data,egressStatus:egress.status,cloud:true});
     }catch(e){
-      if(row)await db().from('broadcast_recordings').update({status:'failed',error_message:String(e.message||'Cloud recording failed').slice(0,500),ended_at:new Date().toISOString(),updated_at:new Date().toISOString()}).eq('id',row.id).catch(function(){});
+      if(row)await db().from('broadcast_recordings').update({status:startedEgressId?'stopping':'failed',egress_id:startedEgressId||row.egress_id||null,error_message:String(e.message||'Cloud recording failed').slice(0,500),ended_at:startedEgressId?null:new Date().toISOString(),updated_at:new Date().toISOString()}).eq('id',row.id).catch(function(){});
       console.error('Cloud recording start failed:',e.message);
       if(e.message==='LIVEKIT_NOT_CONFIGURED')return fail(res,503,'LiveKit is not configured.');
       fail(res,503,'Could not start cloud recording: '+String(e.message||'Unknown error').slice(0,220));
@@ -428,9 +429,17 @@ function normalizedLiveKitUrl(){var raw=String(process.env.LIVEKIT_URL||'').trim
       if(row.status!=='stopping'){
         const marked=await db().from('broadcast_recordings').update({status:'stopping',updated_at:new Date().toISOString()}).eq('id',row.id);
         if(marked.error)throw marked.error;
+      }
+      // A previous StopEgress request may have failed after the row was marked
+      // stopping. Re-check LiveKit on every retry and issue StopEgress again only
+      // while the egress is still running; completed jobs proceed to B2 verify.
+      const listed=await callLiveKitEgress('ListEgress',{egress_id:row.egress_id});
+      const currentEgress=(listed.items||[]).find(function(item){return item.egress_id===row.egress_id;});
+      if(!currentEgress)throw new Error('LiveKit has not returned this recording job yet. Keep the archive entry and retry recovery.');
+      if(['EGRESS_STARTING','EGRESS_ACTIVE'].includes(currentEgress.status)){
         await callLiveKitEgress('StopEgress',{egress_id:row.egress_id});
       }
-      const info=await waitForEgressCompletion(row.egress_id,25000);
+      const info=currentEgress.status==='EGRESS_COMPLETE'?currentEgress:await waitForEgressCompletion(row.egress_id,25000);
       if(!info){
         const pending=await db().from('broadcast_recordings').select('id,status,storage_path,started_at').eq('id',row.id).single();
         if(pending.error)throw pending.error;
@@ -471,7 +480,7 @@ function normalizedLiveKitUrl(){var raw=String(process.env.LIVEKIT_URL||'').trim
       try{
         const savedFailure=await db().from('broadcast_recordings').update({status:terminalEgressFailure?'failed':'stopping',error_message:failureMessage,updated_at:updatedAt}).eq('broadcast_session_id',req.params.id).in('status',['starting','active','stopping']);
         if(savedFailure.error)console.error('Could not persist cloud recording finalization details:',savedFailure.error.message);
-        if(terminalEgressFailure){const sessionFailure=await db().from('broadcast_sessions').update({recording_status:'cloud_failed',updated_at:updatedAt}).eq('id',req.params.id);if(sessionFailure.error)console.error('Could not update failed cloud recording session status:',sessionFailure.error.message);}
+        if(terminalEgressFailure){const sessionFailure=await db().from('broadcast_sessions').update({recording_status:'failed',updated_at:updatedAt}).eq('id',req.params.id);if(sessionFailure.error)console.error('Could not update failed cloud recording session status:',sessionFailure.error.message);}
       }catch(persistError){console.error('Cloud recording failure state persistence failed:',persistError.message);}
       console.error('Cloud recording stop failed:',failureMessage);
       fail(res,503,terminalEgressFailure?'LiveKit reported a terminal recording failure. The failed attempt and reason have been saved in the archive.':'The MP4 is not verified yet. The recording remains available for a finalization retry; keep the service open and retry Stop & Save.');
