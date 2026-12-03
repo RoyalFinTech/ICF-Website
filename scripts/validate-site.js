@@ -186,6 +186,6 @@ if (Buffer.byteLength(html, 'utf8') > 200 * 1024) throw new Error('Generated hom
 const contactFormSource = fs.readFileSync(path.join(ROOT, 'js/app.js'), 'utf8');
 const publicRouteSource = fs.readFileSync(path.join(ROOT, 'routes/public.js'), 'utf8');
 if (!contactFormSource.includes("fetch('/api/public/contactMessages'") || !contactFormSource.includes('await response.json()') || !contactFormSource.includes("if(!response.ok)throw new Error") || !contactFormSource.includes("submitContactForm.pending")) throw new Error('Contact form must persist messages through the public API and report server failures without clearing the form.');
-if ((publicRouteSource.match(/app\\.get\\('\\/api\\/public\\/live'/g) || []).length !== 1) throw new Error('Public live status must have exactly one authoritative route.');
+if ((publicRouteSource.split("app.get('/api/public/live'").length - 1) !== 1) throw new Error('Public live status must have exactly one authoritative route.');
 if (!publicRouteSource.includes("return res.status(200).json({live:false,session:null})") || !publicRouteSource.includes("if(slug)q=q.eq('slug',slug)")) throw new Error('Public live status must support slug-specific lookup and a clean offline response.');
 process.stdout.write('Homepage validated: ' + requiredPages.length + ' pages, ' + Buffer.byteLength(html, 'utf8') + ' HTML bytes.\n');
