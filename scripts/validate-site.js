@@ -16,6 +16,8 @@ const cameraClientSource = fs.readFileSync(path.join(ROOT, 'js/camera-join.js'),
 const worshipStudioSource = fs.readFileSync(path.join(ROOT, 'js/worship-studio.js'), 'utf8');
 const worshipViewerSource = fs.readFileSync(path.join(ROOT, 'js/worship-viewer.js'), 'utf8');
 const broadcastRoutesSource = fs.readFileSync(path.join(ROOT, 'routes/admin.js'), 'utf8');
+const tvControlSource = fs.readFileSync(path.join(ROOT, 'tv-control.html'), 'utf8');
+const congregationOutputSource = fs.readFileSync(path.join(ROOT, 'congregation-output.html'), 'utf8');
 for (const [name, source] of [['phone camera client',cameraClientSource],['worship studio client',worshipStudioSource],['public worship viewer',worshipViewerSource],['broadcast admin routes',broadcastRoutesSource]]) {
   try { new Function(source); } catch (error) { throw new Error(name + ' contains a JavaScript syntax error: ' + error.message); }
 }
@@ -107,6 +109,7 @@ const adminSource = fs.readFileSync(path.join(ROOT, 'routes/admin.js'), 'utf8');
 new Function(studioSource);
 new Function(viewerSource);
 new Function(fs.readFileSync(path.join(ROOT, 'js/camera-join.js'), 'utf8'));
+if (!tvControlSource.includes("send('SOUND_TOGGLE')") || !congregationOutputSource.includes('function setTvAudio(enabled,fromGesture)') || !congregationOutputSource.includes('tvAudioUnlocked')) throw new Error('Laptop TV sound control must toggle audio after one local TV gesture.');
 const studioElementIds = new Set(Array.from(studioSource.matchAll(/id="([^"]+)"/g), function (match) { return match[1]; }));
 for (const feature of ["ws-phone-copy","ws-onair-camera","ws-scroll-test","ws-bible-query","ws-bible-book","ws-bible-chapter","ws-bible-verse","ws-bible-prev","ws-bible-next","ws-bible-publish","ws-camera-2","ws-flyer-file","ws-color","ws-quality","ws-frame","ws-hymn-title","ws-hymn-lyrics","ws-hymn-prev","ws-hymn-next","ws-hymn-add","ws-hymn-publish","ws-go-live","ws-end-live"]) if (!studioElementIds.has(feature)) throw new Error('Worship Studio element missing: ' + feature);
 if (!studioSource.includes('/admin/broadcast/connection-test')) throw new Error('LiveKit browser signal diagnostic is missing.');
