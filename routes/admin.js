@@ -360,10 +360,11 @@ function normalizedLiveKitUrl(){var raw=String(process.env.LIVEKIT_URL||'').trim
       const {S3Client,GetObjectCommand,HeadObjectCommand}=require('@aws-sdk/client-s3');
       const {getSignedUrl}=require('@aws-sdk/s3-request-presigner');
       const client=new S3Client({region:b2.region,endpoint:b2.endpoint,forcePathStyle:b2.force_path_style,credentials:{accessKeyId:b2.access_key,secretAccessKey:b2.secret}});
-      const objectHead=await client.send(new HeadObjectCommand({Bucket:found.data.storage_bucket||b2.bucket,Key:found.data.storage_path}));
+      const archiveBucket=found.data.storage_bucket||b2.bucket;
+      const objectHead=await client.send(new HeadObjectCommand({Bucket:archiveBucket,Key:found.data.storage_path}));
       if(!(Number(objectHead.ContentLength)>0))return fail(res,409,'The archive object is empty or incomplete. Use Check / recover MP4 before downloading.');
       const filename=String(found.data.storage_path.split('/').pop()||'icf-service.mp4').replace(/[^a-zA-Z0-9._-]/g,'_');
-      const command=new GetObjectCommand({Bucket:found.data.storage_bucket,Key:found.data.storage_path,ResponseContentType:found.data.mime_type||'video/mp4',ResponseContentDisposition:'attachment; filename="'+filename+'"'});
+      const command=new GetObjectCommand({Bucket:archiveBucket,Key:found.data.storage_path,ResponseContentType:found.data.mime_type||'video/mp4',ResponseContentDisposition:'attachment; filename="'+filename+'"'});
       const url=await getSignedUrl(client,command,{expiresIn:3600});
       res.set('Cache-Control','no-store, private');
       res.json({url:url,filename:filename,expiresIn:3600});
@@ -486,7 +487,7 @@ function normalizedLiveKitUrl(){var raw=String(process.env.LIVEKIT_URL||'').trim
     }catch(e){
       const failureMessage=String(e&&e.message||'Cloud recording finalization failed').slice(0,500),terminalEgressFailure=/EGRESS_(FAILED|ABORTED|LIMIT_REACHED)/i.test(failureMessage),updatedAt=new Date().toISOString();
       try{
-        const savedFailure=await db().from('broadcast_recordings').update({status:terminalEgressFailure?'failed':'stopping',error_message:failureMessage,updated_at:updatedAt}).eq('id',recoveryRow&&recoveryRow.id||'__missing_recording__').in('status',['starting','active','stopping']);
+        const savedFailure=await db().from('broadcast_recordings').update({status:terminalEgressFailure?'failed':'stopping',error_message:failureMessage,updated_at:updatedAt}).eq('id',recoveryRow&&recoveryRow.id||'__missing_recording__').in('status',['starting','active','stopping','failed']);
         if(savedFailure.error)console.error('Could not persist cloud recording finalization details:',savedFailure.error.message);
         if(terminalEgressFailure){const sessionFailure=await db().from('broadcast_sessions').update({recording_status:'failed',updated_at:updatedAt}).eq('id',recoveryRow&&recoveryRow.broadcast_session_id||'__missing_session__');if(sessionFailure.error)console.error('Could not update failed cloud recording session status:',sessionFailure.error.message);}
       }catch(persistError){console.error('Cloud recording failure state persistence failed:',persistError.message);}
