@@ -466,7 +466,16 @@ function normalizedLiveKitUrl(){var raw=String(process.env.LIVEKIT_URL||'').trim
       if(sessionStatus.error)throw sessionStatus.error;
       res.set('Cache-Control','no-store');
       res.json({stopped:true,recording:updated.data,egressStatus:info.status,storageVerified:true,fileMetadataAvailable:!!file});
-    }catch(e){console.error('Cloud recording stop failed:',e.message);fail(res,503,'Could not verify the saved MP4 yet. Keep the service open and retry Stop & Save.');}
+    }catch(e){
+      const failureMessage=String(e&&e.message||'Cloud recording finalization failed').slice(0,500),terminalEgressFailure=/EGRESS_(FAILED|ABORTED|LIMIT_REACHED)/i.test(failureMessage),updatedAt=new Date().toISOString();
+      try{
+        const savedFailure=await db().from('broadcast_recordings').update({status:terminalEgressFailure?'failed':'stopping',error_message:failureMessage,updated_at:updatedAt}).eq('broadcast_session_id',req.params.id).in('status',['starting','active','stopping']);
+        if(savedFailure.error)console.error('Could not persist cloud recording finalization details:',savedFailure.error.message);
+        if(terminalEgressFailure){const sessionFailure=await db().from('broadcast_sessions').update({recording_status:'cloud_failed',updated_at:updatedAt}).eq('id',req.params.id);if(sessionFailure.error)console.error('Could not update failed cloud recording session status:',sessionFailure.error.message);}
+      }catch(persistError){console.error('Cloud recording failure state persistence failed:',persistError.message);}
+      console.error('Cloud recording stop failed:',failureMessage);
+      fail(res,503,terminalEgressFailure?'LiveKit reported a terminal recording failure. The failed attempt and reason have been saved in the archive.':'The MP4 is not verified yet. The recording remains available for a finalization retry; keep the service open and retry Stop & Save.');
+    }
   });
   app.patch('/api/admin/broadcast/sessions/:id/recording',requireStorage,requireAdmin,async function(req,res){
     try{const status=['local_recording','downloaded','failed','not_requested'].includes((req.body||{}).status)?req.body.status:'failed';const r=await db().from('broadcast_sessions').update({recording_status:status,updated_at:new Date().toISOString()}).eq('id',req.params.id).select('id').maybeSingle();if(r.error)throw r.error;if(!r.data)return fail(res,404,'Broadcast session not found.');res.json({updated:true,recordingStatus:status});}
