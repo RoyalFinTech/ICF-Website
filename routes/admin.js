@@ -357,9 +357,11 @@ function normalizedLiveKitUrl(){var raw=String(process.env.LIVEKIT_URL||'').trim
       if(!found.data)return fail(res,404,'Recording not found.');
       if(found.data.status!=='completed')return fail(res,409,'This recording is not ready to download.');
       const b2=b2RecordingConfig();if(!b2)return fail(res,503,'Cloud recording storage is not configured.');
-      const {S3Client,GetObjectCommand}=require('@aws-sdk/client-s3');
+      const {S3Client,GetObjectCommand,HeadObjectCommand}=require('@aws-sdk/client-s3');
       const {getSignedUrl}=require('@aws-sdk/s3-request-presigner');
       const client=new S3Client({region:b2.region,endpoint:b2.endpoint,forcePathStyle:b2.force_path_style,credentials:{accessKeyId:b2.access_key,secretAccessKey:b2.secret}});
+      const objectHead=await client.send(new HeadObjectCommand({Bucket:found.data.storage_bucket||b2.bucket,Key:found.data.storage_path}));
+      if(!(Number(objectHead.ContentLength)>0))return fail(res,409,'The archive object is empty or incomplete. Use Check / recover MP4 before downloading.');
       const filename=String(found.data.storage_path.split('/').pop()||'icf-service.mp4').replace(/[^a-zA-Z0-9._-]/g,'_');
       const command=new GetObjectCommand({Bucket:found.data.storage_bucket,Key:found.data.storage_path,ResponseContentType:found.data.mime_type||'video/mp4',ResponseContentDisposition:'attachment; filename="'+filename+'"'});
       const url=await getSignedUrl(client,command,{expiresIn:3600});
@@ -421,7 +423,12 @@ function normalizedLiveKitUrl(){var raw=String(process.env.LIVEKIT_URL||'').trim
   });
   app.post('/api/admin/broadcast/sessions/:id/recording/stop',requireStorage,requireAdmin,async function(req,res){
     try{
-      const r=await db().from('broadcast_recordings').select('*').eq('broadcast_session_id',req.params.id).in('status',['starting','active','stopping']).order('started_at',{ascending:false}).limit(1).maybeSingle();
+      const requestedRecordingId=String((req.body||{}).recordingId||'').trim();
+      let recordingQuery=db().from('broadcast_recordings').select('*');
+      if(requestedRecordingId)recordingQuery=recordingQuery.eq('id',requestedRecordingId);
+      else recordingQuery=recordingQuery.eq('broadcast_session_id',req.params.id);
+      const allowedStatuses=requestedRecordingId?['starting','active','stopping','failed']:['starting','active','stopping'];
+      const r=await recordingQuery.in('status',allowedStatuses).order('started_at',{ascending:false}).limit(1).maybeSingle();
       if(r.error)throw r.error;
       if(!r.data)return res.json({stopped:true,alreadyStopped:true});
       const row=r.data;
@@ -458,7 +465,7 @@ function normalizedLiveKitUrl(){var raw=String(process.env.LIVEKIT_URL||'').trim
         try{head=await storageClient.send(new HeadObjectCommand({Bucket:row.storage_bucket,Key:row.storage_path}));break;}
         catch(storageError){lastStorageError=storageError;if(attempt<3)await new Promise(function(resolve){setTimeout(resolve,1500);});}
       }
-      if(!head)throw new Error('LiveKit finished, but the MP4 is not yet verifiable in private storage: '+String(lastStorageError&&lastStorageError.message||'object not found'));
+      if(!head||!(Number(head.ContentLength)>0))throw new Error('LiveKit finished, but the MP4 is missing, empty or not yet verifiable in private storage: '+String(lastStorageError&&lastStorageError.message||'object not found'));
       const completedAt=new Date();
       // LiveKit may omit file_results for a completed Web Egress. Prefer its
       // media duration when present; otherwise use the persisted recording
