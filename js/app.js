@@ -53,7 +53,7 @@ function icfThemeSettingsHTML(){
  '<label class="form-label" for="icf-theme-ticker">Scrolling text</label><textarea class="form-control" id="icf-theme-ticker" rows="3" maxlength="600">'+escH(s.ticker||"")+'</textarea>'+
  '<div class="flex items-center justify-between flex-wrap gap-2" style="margin-top:14px"><span class="text-sm text-dim">Current state: <strong id="icf-theme-ribbon-state">'+(s.enabled!==false?'Enabled':'Disabled')+'</strong></span><div class="flex gap-2"><button type="button" class="btn btn-outline btn-sm" onclick="toggleIcfThemeRibbon(false)">Disable ribbon</button><button type="button" class="btn btn-outline btn-sm" onclick="toggleIcfThemeRibbon(true)">Enable ribbon</button></div></div>'+
  '<p class="form-hint">Save & Publish applies the text to the top ribbon immediately. The enable/disable buttons also save their state to the database.</p>'+
- '<div style="display:flex;gap:10px;flex-wrap:wrap;margin-top:16px"><button class="btn btn-primary" id="icf-theme-save" onclick="saveIcfThemeSettings()">💾 Save & Publish All Changes</button><button class="btn btn-outline" type="button" onclick="previewIcfThemeSettings()">Preview on homepage</button></div>'+
+ '<div style="display:flex;gap:10px;flex-wrap:wrap;margin-top:16px"><button class="btn btn-primary" id="icf-theme-save" onclick="saveIcfThemeSettings()">💾 Save & Publish All Changes</button></div>'+
  '<p id="icf-theme-save-status" class="form-hint" role="status" aria-live="polite"></p></div></div>';
 }
 function previewIcfThemePoster(){
@@ -98,14 +98,13 @@ async function saveIcfThemeSettings(){
 async function toggleIcfThemeRibbon(enabled){
  const settings=DB.get("siteSettings",{});
  const value={...icfThemeData(),enabled:enabled===true,updatedAt:new Date().toISOString()};
- DB.set("siteSettings",{...settings,icfThemeSlider:value});
+ const pending=DB.set("siteSettings",{...settings,icfThemeSlider:value});
  icfApplyThemeSettings();
  const state=document.getElementById("icf-theme-ribbon-state");
  if(state)state.textContent=value.enabled?"Enabled":"Disabled";
- try{const pending=DB.set("siteSettings",{...settings,icfThemeSlider:value});if(pending&&typeof pending.then==="function")await pending;toast(value.enabled?"Scrolling ribbon enabled":"Scrolling ribbon disabled",value.enabled?"The announcement is visible at the top of the website.":"The announcement is hidden across the website.","success");}
+ try{if(pending&&typeof pending.then==="function")await pending;toast(value.enabled?"Scrolling ribbon enabled":"Scrolling ribbon disabled",value.enabled?"The announcement is visible at the top of the website.":"The announcement is hidden across the website.","success");}
  catch(error){toast("Could not update ribbon",error.message||"Please retry.","error");}
 }
-function previewIcfThemeSettings(){saveIcfThemeSettings();}
 function icfApplyThemeSettings(){
  const s=icfThemeData();if(!s)return;
  const slider=document.getElementById("icf-hero-slider");

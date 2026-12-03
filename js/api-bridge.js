@@ -99,7 +99,7 @@
     }
     queues[collection] = (queues[collection] || Promise.resolve()).then(function () {
       return request('/admin/records/' + encodeURIComponent(collection),{method:'PUT',body:payload});
-    }).catch(notifyError);
+    }).catch(function (error) { notifyError(error); return { ok:false, error:error }; });
     return queues[collection];
   }
   DB.set = function (key,value) {
