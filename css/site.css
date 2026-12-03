@@ -1167,3 +1167,11 @@ body.icf-admin-active #main { padding-top:0; }
 .worship-studio .ws-bible-presentation-tools .ws-bible-size-slider{grid-column:1/-1!important;display:grid!important;gap:6px!important;width:100%!important;color:#fff!important;font-size:12px!important;font-weight:700!important}
 .worship-studio .ws-bible-presentation-tools .ws-bible-size-slider input[type=range]{display:block!important;width:100%!important;min-width:0!important;min-height:28px!important;accent-color:#e0bd50!important}
 @media(max-width:560px){.worship-studio .ws-bible-presentation-tools .ws-bible-size-row{grid-template-columns:1fr auto 1fr!important;gap:7px!important}.worship-studio .ws-bible-presentation-tools .ws-size-button{min-width:0!important;width:100%!important;padding:9px 6px!important;font-size:12px!important}}
+
+
+/* Monthly theme poster mode: display the complete designed poster without duplicating its embedded text. */
+#page-home .icf-hero-slide.poster-only{justify-content:center;align-items:center;background:radial-gradient(ellipse at center,#12386a 0%,#061b3b 72%);overflow:hidden}
+#page-home .icf-hero-slide.poster-only .icf-hero-image{position:relative;inset:auto;z-index:0;display:block;width:auto;height:auto;max-width:100%;max-height:min(82vh,860px);object-fit:contain;object-position:center;margin:auto}
+#page-home .icf-hero-slide.poster-only .icf-hero-shade,#page-home .icf-hero-slide.poster-only .icf-hero-copy{display:none!important}
+#page-home .icf-hero-slide.poster-only.active{min-height:clamp(540px,82vh,900px)}
+@media(max-width:700px){#page-home .icf-hero-slide.poster-only.active{min-height:0;height:auto;min-height:min(92vw,760px);padding:8px 0 48px;box-sizing:border-box}#page-home .icf-hero-slide.poster-only .icf-hero-image{width:100%;height:auto;max-height:none;max-width:100%;object-fit:contain}#page-home .icf-hero-slide.poster-only .icf-hero-arrow{bottom:8px}#page-home .icf-hero-slide.poster-only .icf-hero-dots{bottom:22px}}

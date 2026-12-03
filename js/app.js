@@ -25,7 +25,7 @@ function icfHeroStart(){
 }
 function icfThemeData(){
  const settings=DB.get("siteSettings",{});
- const defaults={enabled:true,heroEnabled:true,theme:"Gratitude for 2026 and Greater Expectation in 2027",month:"December",verse:"Give thanks in all things; for this is the will of God in Christ Jesus. — 1 Thessalonians 5:18 (KJV)",description:"With grateful hearts for God’s faithfulness throughout 2026, we step into 2027 with bold faith, greater expectation and unwavering trust in God. Let us thank Him for His goodness, serve with renewed faith, and look forward to the greater things He has prepared.",ticker:"Give Thanks • Believe God • Expect Greater Things in 2027 • Serve with Renewed Faith • Walk in Hope",slide1:"church-worship-service.jpg",slide2:"church-mummy-prayer.jpg",slide3:"church-baptism-group.jpg"};
+ const defaults={enabled:true,heroEnabled:true,posterOnly:true,theme:"Gratitude for 2026 and Greater Expectation in 2027",month:"December",verse:"Give thanks in all things; for this is the will of God in Christ Jesus. — 1 Thessalonians 5:18 (KJV)",description:"With grateful hearts for God’s faithfulness throughout 2026, we step into 2027 with bold faith, greater expectation and unwavering trust in God. Let us thank Him for His goodness, serve with renewed faith, and look forward to the greater things He has prepared.",ticker:"Give Thanks • Believe God • Expect Greater Things in 2027 • Serve with Renewed Faith • Walk in Hope",slide1:"church-worship-service.jpg",slide2:"church-mummy-prayer.jpg",slide3:"church-baptism-group.jpg"};
  const saved=settings.icfThemeSlider;
  return saved?Object.assign({},defaults,saved):defaults;
 }
@@ -39,7 +39,7 @@ function icfThemeSettingsHTML(){
  '<label class="form-label" for="icf-theme-name" style="margin-top:12px">Main theme heading</label><textarea class="form-control" id="icf-theme-name" rows="2" maxlength="180">'+escH(s.theme)+'</textarea>'+
  '<label class="form-label" for="icf-theme-verse" style="margin-top:12px">Theme scripture</label><textarea class="form-control" id="icf-theme-verse" rows="2" maxlength="500">'+escH(s.verse)+'</textarea>'+
  '<label class="form-label" for="icf-theme-description" style="margin-top:12px">Homepage write-up</label><textarea class="form-control" id="icf-theme-description" rows="5" maxlength="1200">'+escH(s.description||"")+'</textarea>'+
- '<div style="display:flex;gap:14px;flex-wrap:wrap;margin-top:16px"><label class="icf-admin-switch"><input type="checkbox" id="icf-theme-hero-enabled" '+(s.heroEnabled!==false?'checked':'')+'><span>Show homepage theme slide</span></label><label class="icf-admin-switch"><input type="checkbox" id="icf-theme-enabled" '+(s.enabled!==false?'checked':'')+'><span>Enable top scrolling ribbon</span></label></div>'+
+ '<div style="display:flex;gap:14px;flex-wrap:wrap;margin-top:16px"><label class="icf-admin-switch"><input type="checkbox" id="icf-theme-hero-enabled" '+(s.heroEnabled!==false?'checked':'')+'><span>Show homepage theme slide</span></label><label class="icf-admin-switch"><input type="checkbox" id="icf-theme-enabled" '+(s.enabled!==false?'checked':'')+'><span>Enable top scrolling ribbon</span></label><label class="icf-admin-switch"><input type="checkbox" id="icf-theme-poster-only" '+(s.posterOnly!==false?'checked':'')+'><span>Poster contains text — hide duplicate overlay</span></label></div>'+
  '<p class="form-hint">These switches are independent. Turning off the ribbon does not remove the homepage theme slide.</p></div></div>'+
  '<div class="card"><div class="card-header"><strong>🖼️ December theme poster</strong></div><div class="card-body">'+
  '<img id="icf-theme-poster-preview" src="'+escH(preview)+'" alt="Current homepage theme poster" style="display:block;width:100%;max-height:320px;object-fit:contain;background:#071329;border-radius:12px;margin-bottom:14px">'+
@@ -67,7 +67,7 @@ async function saveIcfThemeSettings(){
  const button=document.getElementById("icf-theme-save"),status=document.getElementById("icf-theme-save-status");
  const field=id=>document.getElementById(id);
  const old=icfThemeData();
- const value={...old,month:field("icf-theme-month").value.trim(),theme:field("icf-theme-name").value.trim(),verse:field("icf-theme-verse").value.trim(),description:field("icf-theme-description").value.trim(),ticker:field("icf-theme-ticker").value.trim(),slide1:field("icf-theme-slide1").value.trim(),slide2:field("icf-theme-slide2").value.trim(),slide3:field("icf-theme-slide3").value.trim(),enabled:field("icf-theme-enabled").checked,heroEnabled:field("icf-theme-hero-enabled").checked,updatedAt:new Date().toISOString()};
+ const value={...old,month:field("icf-theme-month").value.trim(),theme:field("icf-theme-name").value.trim(),verse:field("icf-theme-verse").value.trim(),description:field("icf-theme-description").value.trim(),ticker:field("icf-theme-ticker").value.trim(),slide1:field("icf-theme-slide1").value.trim(),slide2:field("icf-theme-slide2").value.trim(),slide3:field("icf-theme-slide3").value.trim(),enabled:field("icf-theme-enabled").checked,heroEnabled:field("icf-theme-hero-enabled").checked,posterOnly:field("icf-theme-poster-only").checked,updatedAt:new Date().toISOString()};
  if(!value.month||!value.theme||!value.ticker){toast("Missing theme details","Enter the month, theme heading and scrolling message before publishing.","error");return;}
  if(button){button.disabled=true;button.textContent="Uploading & publishing…";}
  if(status)status.textContent="Saving your December theme…";
@@ -117,6 +117,7 @@ function icfApplyThemeSettings(){
  });
  const firstSlide=document.querySelector('.icf-hero-slide[data-slide="0"]');
  if(firstSlide){
+  firstSlide.classList.toggle("poster-only",s.posterOnly!==false);
   const eyebrow=firstSlide.querySelector(".icf-eyebrow"),heading=firstSlide.querySelector("h1"),verse=firstSlide.querySelector(".icf-hero-verse"),description=firstSlide.querySelector(".icf-hero-copy > p:not(.icf-hero-verse)");
   if(eyebrow)eyebrow.textContent="✦ "+String(s.month||"Monthly").toUpperCase()+" MONTHLY THEME ✦";
   if(heading)heading.textContent=s.theme||"";
