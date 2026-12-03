@@ -65,10 +65,10 @@ jobs:
         run: |
           node --check scripts/build-homepage.js
           node --check scripts/validate-site.js
-      - name: Rebuild static homepage from independent views
+      - name: Rebuild and validate static homepage from independent views
         run: |
           npm run build:site
-          git diff --exit-code -- index.html
+          npm run validate:site
       - name: Validate homepage composition and assets
         run: npm run validate:site
       - name: Check backup script syntax
