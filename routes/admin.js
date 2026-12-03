@@ -411,7 +411,7 @@ function normalizedLiveKitUrl(){var raw=String(process.env.LIVEKIT_URL||'').trim
         egress_id:egress.egress_id,status:'active',updated_at:new Date().toISOString()
       }).eq('id',row.id).select('id,status,storage_path,started_at').single();
       if(saved.error)throw saved.error;
-      const sessionStatus=await db().from('broadcast_sessions').update({recording_status:'recording',updated_at:new Date().toISOString()}).eq('id',current.id);if(sessionStatus.error)throw sessionStatus.error;
+      const sessionStatus=await db().from('broadcast_sessions').update({recording_status:'cloud_recording',updated_at:new Date().toISOString()}).eq('id',current.id);if(sessionStatus.error)throw sessionStatus.error;
       res.set('Cache-Control','no-store');
       res.status(201).json({recording:saved.data,egressStatus:egress.status,cloud:true});
     }catch(e){
@@ -479,7 +479,7 @@ function normalizedLiveKitUrl(){var raw=String(process.env.LIVEKIT_URL||'').trim
         error_message:null,ended_at:completedAt.toISOString(),updated_at:completedAt.toISOString()
       }).eq('id',row.id).select('id,status,storage_path,file_size_bytes,duration_seconds,started_at,ended_at,error_message').single();
       if(updated.error)throw updated.error;
-      const sessionStatus=await db().from('broadcast_sessions').update({recording_status:'cloud_saved',updated_at:new Date().toISOString()}).eq('id',req.params.id);
+      const sessionStatus=await db().from('broadcast_sessions').update({recording_status:'cloud_saved',updated_at:new Date().toISOString()}).eq('id',row.broadcast_session_id);
       if(sessionStatus.error)throw sessionStatus.error;
       res.set('Cache-Control','no-store');
       res.json({stopped:true,recording:updated.data,egressStatus:info.status,storageVerified:true,fileMetadataAvailable:!!file});
