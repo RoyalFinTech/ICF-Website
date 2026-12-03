@@ -1,6 +1,6 @@
 (function(){
 'use strict';
-var room=null,stream=null,publishedTrack=null,outputCanvas=null,outputContext=null,outputStream=null,outputFrame=0;
+var room=null,stream=null,publishedTrack=null,outputCanvas=null,outputContext=null,outputStream=null,outputFrame=0,frameScheduler='raf';
 var paused=false,facing='environment',connecting=false,wakeLock=null,trackName='',retryCount=0,manualDisconnect=false,reconnectTimer=0,reconnectAttempts=0;
 var statusTimer=0,brandingTimer=0,controlsTimer=0,activeSessionId='',sensorReady=false,sensorListenerRegistered=false,sensorLandscape=null,sensorAngle=null,lastFrameAt=0;
 var digitalZoom=1,brightness=1,contrast=1,panX=0,panY=0,hardwareZoomSupported=false,hardwareZoomBase=1,networkQuality='unknown';
@@ -34,7 +34,7 @@ async function enableOrientationSensor(){
   return true;
  }catch(_e){return false;}
 }
-function stopComposer(){if(outputFrame)cancelAnimationFrame(outputFrame);outputFrame=0;lastFrameAt=0;if(outputStream){outputStream.getTracks().forEach(function(t){t.stop();});outputStream=null;}outputCanvas=null;outputContext=null;}
+function stopComposer(){if(outputFrame){if(frameScheduler==='video'&&el('phone-preview')&&el('phone-preview').cancelVideoFrameCallback)el('phone-preview').cancelVideoFrameCallback(outputFrame);else cancelAnimationFrame(outputFrame);}outputFrame=0;lastFrameAt=0;if(outputStream){outputStream.getTracks().forEach(function(t){t.stop();});outputStream=null;}outputCanvas=null;outputContext=null;}
 function drawCameraFrame(timestamp){
  if(!outputCanvas||!outputContext)return;
  if(!timestamp||timestamp-lastFrameAt>=1000/24){
@@ -53,7 +53,7 @@ function drawCameraFrame(timestamp){
    ctx.restore();if('filter'in ctx)ctx.filter='none';
   }
  }
- outputFrame=requestAnimationFrame(drawCameraFrame);
+ var source=el('phone-preview');if(source&&typeof source.requestVideoFrameCallback==='function'){frameScheduler='video';outputFrame=source.requestVideoFrameCallback(drawCameraFrame);}else{frameScheduler='raf';outputFrame=requestAnimationFrame(drawCameraFrame);}
 }
 function startComposer(){
  stopComposer();outputCanvas=document.createElement('canvas');outputCanvas.width=960;outputCanvas.height=540;
