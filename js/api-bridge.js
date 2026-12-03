@@ -24,6 +24,7 @@
   var queues = Object.create(null);
 
   function getToken() { return localStorage.getItem(TOKEN) || ''; }
+  window.ICFAdminRequest = request;
   function request(url, options, timeoutOverrideMs) {
     options = options || {};
     var headers = Object.assign({}, options.headers || {});
@@ -103,7 +104,8 @@
   }
   DB.set = function (key,value) {
     originalSet(key,value);
-    if (collections.indexOf(key) !== -1 && getToken()) sync(key,value);
+    if (collections.indexOf(key) !== -1 && getToken()) return sync(key,value);
+    return Promise.resolve();
   };
   DB.push = function (key,item) {
     var result = originalPush(key,item);
