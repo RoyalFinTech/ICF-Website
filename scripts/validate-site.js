@@ -6,7 +6,7 @@ const ROOT = path.resolve(__dirname, '..');
 const html = buildHomepage();
 const checkedIn = fs.readFileSync(path.join(ROOT, 'index.html'), 'utf8');
 if (html !== checkedIn) throw new Error('index.html is stale. Run npm run build:site and commit the generated file.');
-const requiredPages = ['home','about','services','events','prayers','baptisms','contact','login','signup','admin-login','admin-portal','sermons','gallery','announcements','membership','workers','member-profile','password-reset','email-confirmed'];
+const requiredPages = ['home','about','services','events','prayers','baptisms','contact','login','signup','admin-login','admin-portal','sermons','gallery','announcements','membership','workers','member-profile','church-directory','password-reset','email-confirmed'];
 for (const page of requiredPages) if (!html.includes('id="page-' + page + '"')) throw new Error('Missing page: ' + page);
 for (const asset of ['favicon.png','css/site.css','js/hero-slider.js','js/splash.js','js/app.js','js/admin-modules.js','js/api-bridge.js','js/ui-repair.js','js/country-data.js','js/nationality-picker.js','js/member-directory.js','js/worship-studio.js','js/worship-viewer.js','live.html','congregation-output.html','camera.html','js/camera-join.js','js/live-status.js','icf-logo-transparent.png','church-worship-service.jpg','church-mummy-prayer.jpg','church-baptism-group.jpg','membership-statement.pdf','workers-manual.pdf']) {
   if (!fs.existsSync(path.join(ROOT, asset))) throw new Error('Missing homepage asset: ' + asset);
@@ -171,7 +171,7 @@ const nationalityPickerSource = fs.readFileSync(path.join(ROOT, 'js/nationality-
 if (!signupPageSource.includes('id="nationality-toggle"') || !signupPageSource.includes('id="pw-req-length"') || !nationalityPickerSource.includes("dropdown.hidden=!opening")) throw new Error('Signup nationality picker must open on demand and password guidance must match the 12-character policy.');
 const memberDirectorySource = fs.readFileSync(path.join(ROOT, 'js/member-directory.js'), 'utf8');
 const appSource = fs.readFileSync(path.join(ROOT, 'js/app.js'), 'utf8');
-if (!publicRoutes.includes("app.get('/api/public-directory'") || !memberDirectorySource.includes('renderPublicDirectory')) throw new Error('Public leadership directory route or renderer is missing.');
+if (!publicRoutes.includes("app.get('/api/public-directory'") || !memberDirectorySource.includes('renderPublicDirectory') || !html.includes('id="page-church-directory"') || !html.includes("navigate('church-directory')")) throw new Error('Public leadership directory route or renderer is missing.');
 if (!appSource.includes('function saveMemberChurchRoles') || !appSource.includes('member.directoryVisible=Boolean')) throw new Error('Admin church-role assignment and public visibility controls are missing.');
 
 if (!publicRoutes.includes('/api/public/bible/kjv/:book')) throw new Error('Complete KJV Bible endpoint is missing.');
