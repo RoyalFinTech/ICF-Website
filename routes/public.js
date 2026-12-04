@@ -80,7 +80,7 @@ module.exports = function registerPublicRoutes(app, deps) {
           return project(item,['id','category','title','preacher','date','description','videoUrl','audioUrl','pdfUrl','published']);
         });
         if (collection === 'media') records = records.map(function (item) {
-          return project(item,['id','url','alt','title','category','eventLabel']);
+          return project(item,['id','url','alt','title','category','eventLabel','type','description']);
         });
         if (collection === 'announcements') records = records.filter(function (item) {
           return !item.expiry || new Date(item.expiry) >= new Date();
