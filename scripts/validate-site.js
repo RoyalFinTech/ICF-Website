@@ -182,6 +182,7 @@ const memberDirectorySource = fs.readFileSync(path.join(ROOT, 'js/member-directo
 const appSource = fs.readFileSync(path.join(ROOT, 'js/app.js'), 'utf8');
 const adminModulesSource = fs.readFileSync(path.join(ROOT, 'js/admin-modules.js'), 'utf8');
 if (!adminModulesSource.includes('function adminMediaSafeUrl(value)') || !adminModulesSource.includes("window.ICFAdminRequest('/admin/uploads'") || !adminModulesSource.includes('id="med-file"') || !adminModulesSource.includes('escH(safeUrl)')) throw new Error('Media Gallery must support secure image uploads, HTTPS URL validation and escaped media rendering.');
+if (!adminModulesSource.includes("escH(String(c||''))") || !adminModulesSource.includes('safeUrl?') || !adminModulesSource.includes('rel="noopener noreferrer"')) throw new Error('Gallery filters, stored media links and new-tab media actions must be escaped and safely isolated.');
 if (!adminModulesSource.includes("m.type==='video'?'<a href=\"") || !adminModulesSource.includes("m.type==='video'?'<span style=\"font-size:2rem\">▶ Video</span>'") || !pub.includes("'type','description'")) throw new Error('Media Gallery must render video links as video items and expose only the intended public media fields.');
 
 if (!publicRoutes.includes("app.get('/api/public-directory'") || !memberDirectorySource.includes('renderPublicDirectory') || !html.includes('id="page-church-directory"') || !html.includes("navigate('church-directory')")) throw new Error('Public leadership directory route or renderer is missing.');
