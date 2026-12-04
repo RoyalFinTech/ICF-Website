@@ -72,61 +72,95 @@ async function toggleSermonPublish(id){
  }
 
 /* ── MEDIA GALLERY MODULE ───────────────────── */
+function adminMediaSafeUrl(value){
+  try{
+    const parsed=new URL(String(value||''),window.location.origin);
+    if(parsed.username||parsed.password)return '';
+    if(parsed.protocol==='https:'||(parsed.protocol==='http:'&&parsed.origin===window.location.origin))return parsed.href;
+  }catch(_e){}
+  return '';
+}
 function adminMediaHTML(){
   const media=DB.get('media',[]);
   const cats=['All','Worship','Events','Community','Youth','Other'];
-  const cards=media.map(m=>'<div class="card" style="overflow:hidden">'+
-    '<div style="background:var(--bg2);height:140px;display:flex;align-items:center;justify-content:center;font-size:3rem;position:relative;overflow:hidden">'+
-      (m.url?'<img src="'+m.url+'" alt="'+(m.title||'Gallery photo').replace(/"/g,'&quot;')+'" style="width:100%;height:100%;object-fit:cover" onerror="this.style.display=\'none\'"/>':'📷')+
-    '</div>'+
-    '<div class="card-body" style="padding:12px 14px">'+
-      '<div class="font-bold text-sm" style="margin-bottom:4px">'+m.title+'</div>'+
-      '<div class="text-xs text-dim" style="margin-bottom:10px">'+m.category+' · '+fmtDate(m.createdAt)+'</div>'+
-      '<div style="display:flex;gap:6px">'+
-        (m.url?'<a href="'+m.url+'" target="_blank" class="btn btn-sm btn-outline">👁 View</a>':'')+
-        '<button class="btn btn-sm btn-danger" onclick="deleteRecord(\'media\',\''+m.id+'\')">Delete</button>'+
+  const cards=media.map(m=>{
+    const safeUrl=adminMediaSafeUrl(m.url);
+    const title=escH(m.title||'Untitled media');
+    const category=escH(m.category||'Other');
+    const id=escH(JSON.stringify(String(m.id||'')));
+    return '<div class="card" style="overflow:hidden">'+
+      '<div style="background:var(--bg2);height:140px;display:flex;align-items:center;justify-content:center;font-size:3rem;position:relative;overflow:hidden">'+
+        (safeUrl?(m.type==='video'?'<span style="font-size:2rem">▶ Video</span>':'<img src="'+escH(safeUrl)+'" alt="'+title+'" style="width:100%;height:100%;object-fit:cover" onerror="this.style.display=\'none\'"/>'):'📷')+
       '</div>'+
-    '</div>'+
-  '</div>').join('');
+      '<div class="card-body" style="padding:12px 14px">'+
+        '<div class="font-bold text-sm" style="margin-bottom:4px">'+title+'</div>'+
+        '<div class="text-xs text-dim" style="margin-bottom:10px">'+category+' · '+fmtDate(m.createdAt)+'</div>'+
+        '<div style="display:flex;gap:6px">'+
+          (safeUrl?'<a href="'+escH(safeUrl)+'" target="_blank" rel="noopener noreferrer" class="btn btn-sm btn-outline">👁 View</a>':'')+
+          '<button class="btn btn-sm btn-danger" onclick="deleteRecord(\'media\','+id+')">Delete</button>'+
+        '</div>'+
+      '</div>'+
+    '</div>';
+  }).join('');
 
   return '<div>'+
     '<div class="flex items-center justify-between flex-wrap gap-3" style="margin-bottom:20px">'+
       '<h2 class="section-title">📷 Media Gallery ('+media.length+')</h2>'+
-      '<button class="btn btn-primary btn-sm" onclick="showAddMediaForm()">+ Upload Media</button>'+
+      '<button class="btn btn-primary btn-sm" onclick="showAddMediaForm()">+ Add Media</button>'+
     '</div>'+
     '<div class="card" id="add-media-panel" style="display:none;margin-bottom:22px">'+
       '<div class="card-header"><div class="font-bold">📷 Add Media Item</div></div>'+
       '<div class="card-body">'+
         '<div class="form-row">'+
-          '<div class="form-group"><label class="form-label">Title *</label><input class="form-input" id="med-title" placeholder="Image or video title"/></div>'+
+          '<div class="form-group"><label class="form-label">Title *</label><input class="form-input" id="med-title" maxlength="160" placeholder="Image or video title"/></div>'+
           '<div class="form-group"><label class="form-label">Category</label><select class="form-select" id="med-cat"><option value="Worship">Worship</option><option value="Events">Events</option><option value="Community">Community</option><option value="Youth">Youth</option><option value="Other">Other</option></select></div>'+
         '</div>'+
-        '<div class="form-group"><label class="form-label">Media URL *<span> (Image or Video link)</span></label><input class="form-input" id="med-url" placeholder="https://... (direct image URL or YouTube link)"/></div>'+
-        '<div class="form-group"><label class="form-label">Type</label><select class="form-select" id="med-type"><option value="image">🖼️ Image</option><option value="video">🎥 Video</option></select></div>'+
-        '<div class="form-group"><label class="form-label">Description <span>(Optional)</span></label><textarea class="form-textarea" id="med-desc" rows="2" placeholder="Caption or description..."></textarea></div>'+
+        '<div class="form-group"><label class="form-label">Choose image file <span>(JPEG, PNG or WebP · up to 15 MB)</span></label><input class="form-input" id="med-file" type="file" accept="image/jpeg,image/png,image/webp"/></div>'+
+        '<div class="form-group"><label class="form-label">Or media URL <span>(HTTPS image or video link)</span></label><input class="form-input" id="med-url" type="url" placeholder="https://..."/></div>'+
+        '<div class="form-group"><label class="form-label">Type</label><select class="form-select" id="med-type"><option value="image">🖼️ Image</option><option value="video">🎥 Video link</option></select></div>'+
+        '<div class="form-group"><label class="form-label">Description <span>(Optional)</span></label><textarea class="form-textarea" id="med-desc" rows="2" maxlength="1200" placeholder="Caption or description..."></textarea></div>'+
         '<div style="display:flex;gap:10px;margin-top:6px">'+
           '<button class="btn btn-outline" onclick="hideAddMediaForm()">Cancel</button>'+
-          '<button class="btn btn-primary" onclick="saveMedia()">📷 Add to Gallery</button>'+
+          '<button class="btn btn-primary" id="med-save" onclick="saveMedia()">📷 Add to Gallery</button>'+
         '</div>'+
       '</div>'+
     '</div>'+
-    (media.length?
-      '<div class="grid-3">'+cards+'</div>':
-      '<div class="empty-state"><div class="empty-state-emoji">📷</div><h3>No media yet</h3><p>Upload your first image or video above.</p></div>'
-    )+
+    (media.length?'<div class="grid-3">'+cards+'</div>':'<div class="empty-state"><div class="empty-state-emoji">📷</div><h3>No media yet</h3><p>Add your first image or video link above.</p></div>')+
   '</div>';
 }
 function showAddMediaForm(){const p=document.getElementById('add-media-panel');if(p)p.style.display='block'}
 function hideAddMediaForm(){const p=document.getElementById('add-media-panel');if(p)p.style.display='none'}
 async function saveMedia(){
-  const title=(document.getElementById('med-title')||{value:''}).value.trim(),url=(document.getElementById('med-url')||{value:''}).value.trim();
+  const title=(document.getElementById('med-title')||{value:''}).value.trim();
+  const urlInput=document.getElementById('med-url');
+  const fileInput=document.getElementById('med-file');
+  const type=(document.getElementById('med-type')||{value:'image'}).value;
+  const file=fileInput&&fileInput.files&&fileInput.files[0];
+  let url=(urlInput||{value:''}).value.trim();
+  const button=document.getElementById('med-save');
   if(!title){toast('Please enter a title','','error');return}
-  if(!url){toast('Please enter a media URL','','error');return}
-  const result=await DB.push('media',{id:uid(),title,url,category:(document.getElementById('med-cat')||{value:'Other'}).value,type:(document.getElementById('med-type')||{value:'image'}).value,description:(document.getElementById('med-desc')||{value:''}).value.trim(),createdAt:new Date().toISOString()});
-  if(result&&result.ok===false)return;
-  renderAdminSection('media');
-  toast('Media added to gallery 📷','','success');
- }
+  if(file&&type!=='image'){toast('File uploads are for images. For videos, use a secure HTTPS video link.','','error');return}
+  if(!file&&!url){toast('Choose an image file or enter a media URL','','error');return}
+  if(!file&&!adminMediaSafeUrl(url)){toast('Enter a valid HTTPS media URL.','','error');return}
+  if(type==='video'&&file){toast('Choose a video URL rather than an image file.','','error');return}
+  if(button){button.disabled=true;button.textContent=file?'Uploading image…':'Saving…'}
+  try{
+    if(file){
+      if(!['image/jpeg','image/png','image/webp'].includes(String(file.type||'').toLowerCase()))throw new Error('Choose a JPEG, PNG or WebP image.');
+      if(file.size>15*1024*1024)throw new Error('Images must be 15 MB or smaller.');
+      const form=new FormData();form.append('file',file);
+      if(typeof window.ICFAdminRequest!=='function')throw new Error('The secure upload service is not ready. Refresh the page and try again.');
+      const uploaded=await window.ICFAdminRequest('/admin/uploads',{method:'POST',body:form});
+      url=uploaded&&uploaded.url?uploaded.url:'';
+      if(!url||!adminMediaSafeUrl(url))throw new Error('The uploaded image URL could not be verified.');
+    }
+    const result=await DB.push('media',{id:uid(),title,url,category:(document.getElementById('med-cat')||{value:'Other'}).value,type:type==='video'?'video':'image',description:(document.getElementById('med-desc')||{value:''}).value.trim(),createdAt:new Date().toISOString()});
+    if(result&&result.ok===false)return;
+    renderAdminSection('media');
+    toast('Media saved to the ICF Gallery','','success');
+  }catch(error){toast('Media could not be saved',error.message||'Please try again.','error');}
+  finally{if(button){button.disabled=false;button.textContent='📷 Add to Gallery';}}
+}
 
 /* ── ANNOUNCEMENTS MODULE ───────────────────── */
 function adminAnnouncementsHTML(){
@@ -564,7 +598,7 @@ function renderGalleryFilters(media){
   const cats=['All',...Array.from(new Set(media.map(m=>m.category))).sort()];
   bar.innerHTML=cats.map(c=>{
     const active=c===galleryActiveFilter;
-    return '<button class="badge '+(active?'badge-gold':'badge-gray')+'" style="cursor:pointer;border:1px solid;padding:6px 13px;font-size:12px" onclick="setGalleryFilter('+JSON.stringify(c).replace(/"/g,'&quot;')+')">'+c+'</button>';
+    return '<button class="badge '+(active?'badge-gold':'badge-gray')+'" style="cursor:pointer;border:1px solid;padding:6px 13px;font-size:12px" onclick="setGalleryFilter('+escH(JSON.stringify(String(c||'')))+')">'+escH(String(c||''))+'</button>';
   }).join('');
 }
 function setGalleryFilter(c){galleryActiveFilter=c;renderGallery();}
@@ -582,21 +616,26 @@ function renderGallery(){
     grid.innerHTML='<div class="empty-state"><div class="empty-state-emoji">📷</div><h3>No photos in this category yet</h3></div>';
     return;
   }
-  grid.innerHTML=filtered.map(m=>'<div class="card" style="overflow:hidden;cursor:pointer" onclick="openLightbox(\''+m.id+'\')">'+
-    '<div style="height:190px;background:var(--bg2);overflow:hidden;display:flex;align-items:center;justify-content:center">'+
-      (m.url?'<img src="'+m.url+'" alt="'+(m.alt||m.title||'Gallery photo').replace(/"/g,'&quot;')+'" style="width:100%;height:100%;object-fit:cover" onerror="this.parentElement.innerHTML=\'📷\'" loading="lazy"/>':'<span style="font-size:2.5rem">📷</span>')+
-    '</div>'+
-    '<div style="padding:10px 14px">'+
-      '<div class="font-semibold text-sm">'+m.title+'</div>'+
-      '<div class="text-xs text-dim">'+m.category+(m.eventLabel?' · '+m.eventLabel:'')+'</div>'+
-    '</div>'+
-  '</div>').join('');
+  grid.innerHTML=filtered.map(m=>{
+    const safeUrl=adminMediaSafeUrl(m.url);
+    const id=escH(JSON.stringify(String(m.id||'')));
+    const title=escH(m.title||'Gallery photo');
+    const category=escH(m.category||'Other');
+    const eventLabel=m.eventLabel?' · '+escH(m.eventLabel):'';
+    return '<div class="card" style="overflow:hidden;cursor:pointer" onclick="openLightbox('+id+')">'+
+      '<div style="height:190px;background:var(--bg2);overflow:hidden;display:flex;align-items:center;justify-content:center">'+
+        (safeUrl?(m.type==='video'?'<span style="font-size:2rem">▶ Video</span>':'<img src="'+escH(safeUrl)+'" alt="'+title+'" style="width:100%;height:100%;object-fit:cover" onerror="this.parentElement.innerHTML=\'📷\'" loading="lazy"/>'):'<span style="font-size:2.5rem">📷</span>')+
+      '</div>'+
+      '<div style="padding:10px 14px"><div class="font-semibold text-sm">'+title+'</div><div class="text-xs text-dim">'+category+eventLabel+'</div></div>'+
+    '</div>';
+  }).join('');
 }
 
 function openLightbox(id){
   const media=DB.get('media',[]);
   const m=media.find(x=>x.id===id);
   if(!m)return;
+  const safeUrl=adminMediaSafeUrl(m.url);
   const existing=document.getElementById('lightbox-overlay');
   if(existing)existing.remove();
   const div=document.createElement('div');
@@ -605,10 +644,10 @@ function openLightbox(id){
   div.onclick=function(e){if(e.target===div)div.remove()};
   div.innerHTML='<div style="max-width:860px;width:100%;text-align:center">'+
     '<button onclick="document.getElementById(\'lightbox-overlay\').remove()" style="position:fixed;top:20px;right:24px;background:none;border:none;color:#fff;font-size:2rem;cursor:pointer">✕</button>'+
-    (m.url?'<img src="'+m.url+'" alt="'+(m.alt||m.title||'Gallery photo').replace(/"/g,'&quot;')+'" style="max-width:100%;max-height:80vh;border-radius:10px;object-fit:contain" onerror="this.style.display=\'none\'"/>':'<div style="font-size:5rem">📷</div>')+
-    '<div style="color:#fff;margin-top:14px;font-weight:600">'+m.title+'</div>'+
-    (m.eventLabel?'<div style="color:var(--gold);font-size:11.5px;margin-top:4px;font-weight:600">'+m.eventLabel+'</div>':'')+
-    (m.description?'<div style="color:rgba(255,255,255,0.65);font-size:13px;margin-top:6px;max-width:640px;margin-left:auto;margin-right:auto">'+m.description+'</div>':'')+
+    (safeUrl?(m.type==='video'?'<a href="'+escH(safeUrl)+'" target="_blank" rel="noopener noreferrer" class="btn btn-primary">▶ Watch video</a>':'<img src="'+escH(safeUrl)+'" alt="'+escH(m.alt||m.title||'Gallery photo')+'" style="max-width:100%;max-height:80vh;border-radius:10px;object-fit:contain" onerror="this.style.display=\'none\'"/>'):'<div style="font-size:5rem">📷</div>')+
+    '<div style="color:#fff;margin-top:14px;font-weight:600">'+escH(m.title||'')+'</div>'+
+    (m.eventLabel?'<div style="color:var(--gold);font-size:11.5px;margin-top:4px;font-weight:600">'+escH(m.eventLabel)+'</div>':'')+
+    (m.description?'<div style="color:rgba(255,255,255,0.65);font-size:13px;margin-top:6px;max-width:640px;margin-left:auto;margin-right:auto">'+escH(m.description)+'</div>':'')+
   '</div>';
   document.body.appendChild(div);
 }
