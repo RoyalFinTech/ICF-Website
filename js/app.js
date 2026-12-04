@@ -936,7 +936,7 @@ const DB={
   get:(k,def)=>{try{const r=_store.getItem('icf_'+k);return r===null?def:JSON.parse(r)??def}catch{return def}},
   set:(k,v)=>{try{_store.setItem('icf_'+k,JSON.stringify(v))}catch{}},
   remove:(k)=>{try{_store.removeItem('icf_'+k)}catch{}},
-  push:(k,item)=>{const a=DB.get(k,[]);a.unshift(item);return DB.set(k,a)}
+  push:(k,item)=>{const a=DB.get(k,[]);a.unshift(item);DB.set(k,a);return item}
 };
 
 /* ── Seed Data ── */
