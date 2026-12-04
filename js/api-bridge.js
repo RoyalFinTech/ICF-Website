@@ -105,31 +105,36 @@
       else next = [];
     }
     next = next.filter(function (record) { return record && typeof record.id === 'string' && record.id; });
-    var previous = Array.isArray(persisted[collection]) ? persisted[collection] : null;
-    if (!previous) return Promise.resolve(request('/admin/records/' + encodeURIComponent(collection),{method:'GET'},45000).then(function (rows) {
-      persisted[collection] = cloneRecords(Array.isArray(rows) ? rows : []);
-      return sync(collection,next);
-    })).then(function (value) { return value; });
-    var before = new Map(previous.map(function (record) { return [record.id,record]; }));
-    var after = new Map(next.map(function (record) { return [record.id,record]; }));
-    var jobs = [];
-    after.forEach(function (record,id) {
-      if (!before.has(id) || JSON.stringify(before.get(id)) !== JSON.stringify(record)) {
-        jobs.push(function () { return request('/admin/records/' + encodeURIComponent(collection) + '/' + encodeURIComponent(id),{method:'PUT',body:record},45000); });
-      }
-    });
-    before.forEach(function (_record,id) {
-      if (!after.has(id)) jobs.push(function () { return request('/admin/records/' + encodeURIComponent(collection) + '/' + encodeURIComponent(id),{method:'DELETE'},45000); });
-    });
-    queues[collection] = (queues[collection] || Promise.resolve()).then(function () {
-      return jobs.reduce(function (chain,job) { return chain.then(job); },Promise.resolve());
-    }).then(function () {
-      persisted[collection] = cloneRecords(next);
-      return {ok:true};
+    // Queue the entire read-diff-write cycle, not only the writes. This prevents
+    // simultaneous first saves from taking competing baselines and losing updates.
+    queues[collection] = (queues[collection] || Promise.resolve()).catch(function () {}).then(function () {
+      var baseline = Array.isArray(persisted[collection])
+        ? Promise.resolve(persisted[collection])
+        : request('/admin/records/' + encodeURIComponent(collection),{method:'GET'},45000).then(function (rows) {
+            persisted[collection] = cloneRecords(Array.isArray(rows) ? rows : []);
+            return persisted[collection];
+          });
+      return baseline.then(function (previous) {
+        var before = new Map(previous.map(function (record) { return [record.id,record]; }));
+        var after = new Map(next.map(function (record) { return [record.id,record]; }));
+        var jobs = [];
+        after.forEach(function (record,id) {
+          if (!before.has(id) || JSON.stringify(before.get(id)) !== JSON.stringify(record)) {
+            jobs.push(function () { return request('/admin/records/' + encodeURIComponent(collection) + '/' + encodeURIComponent(id),{method:'PUT',body:record},45000); });
+          }
+        });
+        before.forEach(function (_record,id) {
+          if (!after.has(id)) jobs.push(function () { return request('/admin/records/' + encodeURIComponent(collection) + '/' + encodeURIComponent(id),{method:'DELETE'},45000); });
+        });
+        return jobs.reduce(function (chain,job) { return chain.then(job); },Promise.resolve()).then(function () {
+          persisted[collection] = cloneRecords(next);
+          return {ok:true};
+        });
+      });
     }).catch(function (error) {
       notifyError(error);
       showErrorCard('Changes not saved',error.message || 'Please refresh and try again.');
-      return { ok:false, error:error };
+      return {ok:false,error:error};
     });
     return queues[collection];
   }
