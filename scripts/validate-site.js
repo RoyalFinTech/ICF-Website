@@ -187,7 +187,7 @@ if (settingsSafetySource.includes('onclick="clearAllData()"') || !settingsSafety
 const apiBridgeSource = fs.readFileSync(path.join(ROOT, 'js/api-bridge.js'), 'utf8');
 if (!apiBridgeSource.includes('return sync(key,next).then(function (saved) { return saved.ok===false ? saved : item; });') || !apiBridgeSource.includes("return {ok:false,error:error};")) throw new Error('DB.push must return one server-confirmed save result and surface public submission failures.');
 const adminMutationSource = fs.readFileSync(path.join(ROOT, 'js/admin-modules.js'), 'utf8');
-for (const signature of ['async function sendEmail()', 'async function saveLivestreamConfig()', 'async function startLivestream()', 'async function stopLivestream()', 'window.icfAddChurchRole=async function()', 'window.icfUpdateMemberRoles=async function()', 'window.icfSetMemberPublic=async function()', 'window.icfMarkMemberEmailVerified=async function()']) {
+for (const signature of ['async function sendEmail()', 'async function saveLivestreamConfig()', 'async function startLivestream()', 'async function stopLivestream()', 'window.icfAddChurchRole=async function()', 'window.icfUpdateMemberRoles=async function(id,control)', 'window.icfSetMemberPublic=async function(id,visible)', 'window.icfMarkMemberEmailVerified=async function(id)']) {
   if (!adminMutationSource.includes(signature)) throw new Error('Admin mutation must await persistence: ' + signature);
 }
 for (const signature of ['async function submitPrayerForm()', 'async function submitBaptismForm()', 'async function submitAddMemberForm()', 'async function submitAddEventForm()']) {
