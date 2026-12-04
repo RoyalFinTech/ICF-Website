@@ -59,6 +59,9 @@ if (!signupAuthSource.includes("emailFeatures.verificationRequired && member.ema
 if (!signupAuthSource.includes("emailVerificationStatus:member.emailVerificationStatus||'unknown'")) throw new Error('Member refresh response must return the current email verification state.');
 const publicAuthSource = fs.readFileSync(path.join(__dirname, '..', 'routes/public.js'), 'utf8');
 const adminBroadcastSource = fs.readFileSync(path.join(__dirname, '..', 'routes/admin.js'), 'utf8');
+const adminRouteDeclarations = Array.from(adminBroadcastSource.matchAll(/app\\.(?:get|post|put|patch|delete)\\(\\s*['"][^'"]+['"]\\s*,([\\s\\S]*?)(?=\\n\\s*app\\.(?:get|post|put|patch|delete)\\(|$)/g));
+if (!adminRouteDeclarations.length || adminRouteDeclarations.some(function (match) { return !/requireAdmin/.test(match[1].slice(0,220)); })) throw new Error('Every admin API route must enforce the server-side administrator middleware.');
+if (!serverSource.includes("String(role.data.role || '').toLowerCase() !== 'super_admin'")) throw new Error('Admin API access must remain restricted to explicitly provisioned super administrators.');
 if (!publicAuthSource.includes("Membership status, roles, approval and Auth identity are admin-controlled.")) throw new Error('Member self-service profile must not be able to change approval or church roles.');
 if (!publicAuthSource.includes("process.env.ICF_EMAIL_VERIFICATION_REQUIRED") || !publicAuthSource.includes("checked.data.user.email_confirmed_at")) throw new Error('Existing member access tokens must not bypass the configured email verification requirement.');
 if (!publicAuthSource.includes("m.status==='approved'&&m.publicProfileConsent===true&&m.directoryVisible===true")) throw new Error('Public leadership directory must require approval, profile consent, and admin visibility.');
