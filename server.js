@@ -294,7 +294,14 @@ app.use('/api/admin', function (req, res, next) {
       action = status === 'approved' ? 'member.approved' : (status === 'suspended' ? 'member.suspended' : 'member.updated');
     } else if (collection && req.method === 'PUT') action = 'church_record.updated';
     else if (collection && req.method === 'DELETE') action = collection === 'members' ? 'member.deleted' : 'church_record.deleted';
-    else if (route.indexOf('/broadcast/') !== -1) action = 'broadcast.configuration.changed';
+    else if (/\\/broadcast\\/sessions\\/[^/]+\\/start$/.test(route)) action = 'broadcast.session.started';
+    else if (/\\/broadcast\\/sessions\\/[^/]+\\/end$/.test(route)) action = 'broadcast.session.ended';
+    else if (/\\/broadcast\\/sessions\\/[^/]+\\/recording\\/start$/.test(route)) action = 'broadcast.recording.started';
+    else if (/\\/broadcast\\/sessions\\/[^/]+\\/recording\\/stop$/.test(route)) action = 'broadcast.recording.stopped';
+    else if (/\\/broadcast\\/sessions\\/[^/]+\\/overlay$/.test(route)) action = 'broadcast.overlay.updated';
+    else if (/\\/broadcast\\/hymns(?:\\/[^/]+)?$/.test(route)) action = req.method === 'DELETE' ? 'worship.hymn.deleted' : 'worship.hymn.created';
+    else if (/\\/broadcast\\/config$/.test(route)) action = 'broadcast.configuration.updated';
+    else if (route.indexOf('/broadcast/') !== -1) action = 'broadcast.action';
     else if (route.indexOf('/uploads') !== -1) action = 'media.uploaded';
     const details = { method: req.method, route: route, collection: collection, recordId: recordId, responseStatus: res.statusCode };
     db().from('admin_audit_logs').insert({
