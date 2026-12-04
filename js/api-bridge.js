@@ -546,6 +546,7 @@ window.submitPrayerForm = function () {
     request('/public/prayers',{method:'POST',body:{requesterName:name,email:email,category:category,request:prayer,anonymous:anonymous,publicShareConsent:!!(document.getElementById('pf-public-consent')&&document.getElementById('pf-public-consent').checked)}})
       .then(function (item) {
         originalSet('prayers',[item].concat(originalGet('prayers',[])));
+        var publicConsent=document.getElementById('pf-public-consent'); if(publicConsent)publicConsent.checked=false;
         if (typeof closePrayerModal === 'function') closePrayerModal();
         if (typeof renderPrayers === 'function') renderPrayers();
         if (typeof toast === 'function') toast('Prayer request submitted','Our prayer team will review your request.','success');
@@ -560,6 +561,7 @@ window.submitPrayerForm = function () {
     if (name.length < 2 || phone.length < 6 || !date) { if (typeof toast === 'function') toast('Missing details','Enter your name, phone number, and preferred date.','error'); return; }
     request('/public/baptisms',{method:'POST',body:{fullName:name,phone:phone,email:email,testimony:testimony,preferredDate:date,publicShareConsent:!!(document.getElementById('bf-public-consent')&&document.getElementById('bf-public-consent').checked)}})
       .then(function () {
+        var publicConsent=document.getElementById('bf-public-consent'); if(publicConsent)publicConsent.checked=false;
         if (typeof closeBaptismModal === 'function') closeBaptismModal();
         if (typeof renderBaptisms === 'function') renderBaptisms();
         if (typeof toast === 'function') toast('Booking received','The church team will contact you to confirm.','success');
