@@ -1037,7 +1037,7 @@ function initTheme(){
 }
 
 /* ── Router ── */
-const ROUTES=['home','about','services','events','prayers','baptisms','contact','login','signup','password-reset','email-confirmed','admin-login','admin-portal','sermons','gallery','announcements','membership','workers','member-profile'];
+const ROUTES=['home','about','services','events','prayers','baptisms','contact','login','signup','password-reset','email-confirmed','admin-login','admin-portal','sermons','gallery','announcements','membership','workers','member-profile','church-directory'];
 function navigate(page){
   if(page==='member-profile'&&!_store.getItem('icf_member_token')){navigate('login');return}
   if(page==='admin-portal'){if(!_store.getItem('icf_admin_token')){navigate('admin-login');return}}
@@ -1065,6 +1065,7 @@ function renderPage(page){
     case 'announcements':renderAnnouncements();break;
     case 'admin-portal':renderAdminPortal();break;
     case 'member-profile':if(typeof window.renderMemberProfile==='function')window.renderMemberProfile();break;
+    case 'church-directory':if(typeof window.renderPublicDirectory==='function')window.renderPublicDirectory();break;
   }
 }
 
@@ -1075,7 +1076,6 @@ function renderHome(){
   document.getElementById('stat-baptisms').textContent=DB.get('baptisms',[]).length;
   document.getElementById('stat-events').textContent=DB.get('events',[]).length;
   document.getElementById('stat-members').textContent=DB.get('members',[]).length;
-  if(typeof window.renderPublicDirectory==='function')window.renderPublicDirectory();
 }
 
 /* ── Prayers ── */
