@@ -184,6 +184,13 @@ const persistenceSafetySource = fs.readFileSync(path.join(ROOT, 'js/app.js'), 'u
 const settingsSafetySource = fs.readFileSync(path.join(ROOT, 'js/admin-modules.js'), 'utf8');
 if (!persistenceSafetySource.includes("Bulk data clearing is disabled") || persistenceSafetySource.includes("['prayers','baptisms','events','members','seeded'].forEach(k=>DB.remove(k))")) throw new Error('Clear All Data must not delete cloud-backed church collections.');
 if (settingsSafetySource.includes('onclick="clearAllData()"') || !settingsSafetySource.includes('Reset All Data (Disabled)')) throw new Error('Admin Danger Zone must keep bulk clearing disabled and non-interactive.');
+const adminMutationSource = fs.readFileSync(path.join(ROOT, 'js/admin-modules.js'), 'utf8');
+for (const signature of ['async function sendEmail()', 'async function saveLivestreamConfig()', 'async function startLivestream()', 'async function stopLivestream()', 'window.icfAddChurchRole=async function()', 'window.icfUpdateMemberRoles=async function()', 'window.icfSetMemberPublic=async function()', 'window.icfMarkMemberEmailVerified=async function()']) {
+  if (!adminMutationSource.includes(signature)) throw new Error('Admin mutation must await persistence: ' + signature);
+}
+for (const signature of ['async function submitPrayerForm()', 'async function submitBaptismForm()', 'async function submitAddMemberForm()', 'async function submitAddEventForm()']) {
+  if (!appSource.includes(signature)) throw new Error('Public/admin submission must await persistence: ' + signature);
+}
 if (!appSource.includes('async function saveMemberChurchRoles') || !appSource.includes("const result=await DB.set('members',members)") || !appSource.includes('async function updatePrayerStatus') || !appSource.includes('async function updateBaptismStatus') || !appSource.includes('async function updateMemberStatus') || !appSource.includes('async function deleteRecord') || !appSource.includes('async function saveAdminNote')) throw new Error('Admin member, prayer, baptism, delete and note actions must await server-confirmed persistence before success feedback.');
 if (!adminModulesSource.includes('async function saveSermon') || !adminModulesSource.includes('async function toggleSermonPublish') || !adminModulesSource.includes('async function saveMedia') || !adminModulesSource.includes('async function saveAnnouncement')) throw new Error('Sermon, media and announcement actions must await server-confirmed persistence.');
 if (!themeBridgeSource.includes('Restore the last server-confirmed snapshot') || !themeBridgeSource.includes('originalSet(collection,cloneRecords(records))')) throw new Error('Failed admin saves must restore the last server-confirmed local snapshot.');
