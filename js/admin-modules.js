@@ -496,8 +496,8 @@ function adminSettingsHTMLFull(){
     '<div class="card" style="max-width:680px;border-color:rgba(220,38,38,0.25)">'+
       '<div class="card-header"><div class="font-bold text-sm" style="color:var(--red)">⚠️ Danger Zone</div></div>'+
       '<div class="card-body">'+
-        '<p class="text-dim text-sm" style="margin-bottom:14px">Clear all stored data and reset to defaults. This cannot be undone.</p>'+
-        '<button class="btn btn-danger" onclick="clearAllData()">🗑️ Reset All Data</button>'+
+        '<p class="text-dim text-sm" style="margin-bottom:14px">Bulk clearing is disabled because this admin portal is connected to cloud-backed church records. Delete individual records only when necessary.</p>'+
+        '<button class="btn btn-danger" disabled aria-disabled="true" title="Bulk clearing is disabled to protect cloud records">🗑️ Reset All Data (Disabled)</button>'+
       '</div>'+
     '</div>'+
   '</div>';
