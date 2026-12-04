@@ -58,6 +58,8 @@ const publicAuthSource = fs.readFileSync(path.join(__dirname, '..', 'routes/publ
 const adminBroadcastSource = fs.readFileSync(path.join(__dirname, '..', 'routes/admin.js'), 'utf8');
 if (!publicAuthSource.includes("Membership status, roles, approval and Auth identity are admin-controlled.")) throw new Error('Member self-service profile must not be able to change approval or church roles.');
 if (!publicAuthSource.includes("m.status==='approved'&&m.publicProfileConsent===true&&m.directoryVisible===true")) throw new Error('Public leadership directory must require approval, profile consent, and admin visibility.');
+if (!publicAuthSource.includes('item.publicShareConsent === true') || !serverSource.includes('publicShareConsent:source.publicShareConsent === true')) throw new Error('Prayer and baptism details must require explicit publication consent.');
+if (!adminRouteSource.includes('PRIVATE_BUCKET, normalizeRecord, db') || !serverSource.includes('normalizeRecord: normalizeRecord')) throw new Error('Admin record updates must receive the server record normalizer.');
 if (!adminBroadcastSource.includes("app.get('/api/admin/broadcast/sessions/:id/phone-presentation',requireStorage,requireAdmin") ||
     !adminBroadcastSource.includes("app.post('/api/admin/broadcast/sessions/:id/token',requireStorage,requireAdmin") ||
     !adminBroadcastSource.includes("app.get('/api/admin/broadcast/config',requireStorage,requireAdmin")) throw new Error('Broadcast publishing credentials and configuration must remain admin-protected.');
