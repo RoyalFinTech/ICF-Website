@@ -6,7 +6,7 @@
 <meta name="theme-color" content="#020617">
 <title>ICF Gambia · Programme Feed</title>
 <script defer src="https://cdn.jsdelivr.net/npm/livekit-client@2.25.0/dist/livekit-client.umd.min.js"></script>
-<script defer src="/js/worship-viewer.js?v=20261204-10"></script>
+<script defer src="/js/worship-viewer.js?v=20261204-11"></script>
 <style>
 *{box-sizing:border-box}
 html,body{margin:0;width:100%;height:100%;overflow:hidden;background:#020617;color:#fff;font-family:Inter,Arial,sans-serif}
@@ -19,7 +19,10 @@ body{position:relative}
 #live-video-secondary[hidden],#live-flyer[hidden]{display:none!important}
 #live-remote-cameras{position:absolute;inset:0;z-index:2;pointer-events:none;width:100%;height:100%;overflow:hidden}
 .live-remote-camera-tile{position:absolute;inset:0;width:100%;height:100%;overflow:hidden;background:#020617}
-.live-remote-camera-tile video{display:block;width:100%;height:100%;object-fit:contain;background:#020617}\n.stage[data-camera-layout=split] #live-video,.stage[data-camera-layout=grid] #live-video{left:0;top:0;right:auto;bottom:0;width:50%;height:100%}\n.stage[data-camera-layout=split] #live-remote-cameras,.stage[data-camera-layout=grid] #live-remote-cameras{left:50%;top:0;right:0;bottom:0;width:50%;height:100%;display:grid}\n.stage[data-camera-layout=split] .live-remote-camera-tile,.stage[data-camera-layout=grid] .live-remote-camera-tile{position:relative;inset:auto;width:100%;height:100%;min-width:0;min-height:0}
+.live-remote-camera-tile video{display:block;width:100%;height:100%;object-fit:contain;background:#020617}
+.stage[data-camera-layout=split] #live-video,.stage[data-camera-layout=grid] #live-video{left:0;top:0;right:auto;bottom:0;width:50%;height:100%}
+.stage[data-camera-layout=split] #live-remote-cameras,.stage[data-camera-layout=grid] #live-remote-cameras{left:50%;top:0;right:0;bottom:0;width:50%;height:100%;display:grid}
+.stage[data-camera-layout=split] .live-remote-camera-tile,.stage[data-camera-layout=grid] .live-remote-camera-tile{position:relative;inset:auto;width:100%;height:100%;min-width:0;min-height:0}
 #live-flyer{position:absolute;inset:0;width:100%;height:100%;object-fit:contain;z-index:1}
 .live-slide-text{position:absolute;z-index:18;left:5%;right:5%;top:17%;bottom:18%;display:flex;align-items:center;justify-content:center;white-space:pre-wrap;overflow:hidden;overflow-wrap:anywhere;font-weight:750;line-height:1.18;text-shadow:0 2px 7px #0009;pointer-events:none;padding:0 3%}
 .live-slide-reference{position:absolute;z-index:18;left:5%;right:5%;bottom:5%;text-align:center;font-weight:700;text-shadow:0 2px 6px #000;pointer-events:none}
