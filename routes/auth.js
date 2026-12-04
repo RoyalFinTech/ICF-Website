@@ -45,7 +45,7 @@ async function verifyTurnstile(token) {
 
 
 module.exports = function registerAuthRoutes(app, deps) {
-  const { loginLimit, publicLimit, signupLimit, recoveryLimit, resendLimit, requireStorage, authClient, db, fail, insertRecord, crypto } = deps;
+  const { loginLimit, publicLimit, signupLimit, recoveryLimit, resendLimit, requireStorage, authClient, db, fail, insertRecord, crypto, permissionsForRole } = deps;
 
   app.get('/api/public/auth-config',function(req,res){
     const captcha = turnstileConfiguration();
@@ -131,7 +131,7 @@ module.exports = function registerAuthRoutes(app, deps) {
       if (role.error) throw role.error;
       if (!role.data) return fail(res,403,'This account has not been granted administrator access.');
       res.json({ access_token:result.data.session.access_token, expires_at:result.data.session.expires_at,
-        user:{ id:result.data.user.id, email:result.data.user.email, name:role.data.display_name || result.data.user.email, role:role.data.role } });
+        user:{ id:result.data.user.id, email:result.data.user.email, name:role.data.display_name || result.data.user.email, role:role.data.role, permissions:permissionsForRole?permissionsForRole(role.data.role):[] } });
     } catch (error) {
       console.error('Admin login failed:',error.message);
       fail(res,503,'Sign-in is unavailable. Check the Supabase setup and try again.');
