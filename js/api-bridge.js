@@ -134,9 +134,20 @@
         });
       });
     }).catch(function (error) {
-      notifyError(error);
-      showErrorCard('Changes not saved',error.message || 'Please refresh and try again.');
-      return {ok:false,error:error};
+      // Restore the last server-confirmed snapshot so failed writes do not remain
+      // looking successful in the local admin UI.
+      var restore = Array.isArray(persisted[collection])
+        ? Promise.resolve(persisted[collection])
+        : request('/admin/records/' + encodeURIComponent(collection),{method:'GET'},45000).catch(function () { return null; });
+      return restore.then(function (records) {
+        if (Array.isArray(records)) {
+          persisted[collection] = cloneRecords(records);
+          originalSet(collection,cloneRecords(records));
+        }
+        notifyError(error);
+        showErrorCard('Changes not saved',error.message || 'Please refresh and try again.');
+        return {ok:false,error:error};
+      });
     });
     return queues[collection];
   }
