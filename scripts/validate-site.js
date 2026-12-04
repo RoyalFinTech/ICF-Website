@@ -178,6 +178,8 @@ if (!publicRoutes.includes("readCollection('churchRoles')") || !publicRoutes.inc
 if (html.includes('id="icf-public-directory"') || !html.includes('id="page-church-directory"') || !html.includes("navigate('church-directory')")) throw new Error('Public directory must be a standalone hamburger-menu page, not a homepage section.');
 if (!worshipStudioSource.includes("await req('/admin/broadcast/sessions/'+session.id+'/overlay','PATCH',{overlayText:saved.overlayText") || !worshipStudioSource.includes('Image uploaded and saved to this broadcast session')) throw new Error('Worship Studio image uploads must persist the uploaded URL to an existing broadcast session.');
 if (!appSource.includes('function saveMemberChurchRoles') || !appSource.includes('member.directoryVisible=Boolean')) throw new Error('Admin church-role assignment and public visibility controls are missing.');
+const serverAuthorizationSource = fs.readFileSync(path.join(ROOT, 'server.js'), 'utf8');
+if (!serverAuthorizationSource.includes("String(role.data.role || '').toLowerCase() !== 'super_admin'") || !serverAuthorizationSource.includes('does not have the required administrator permission')) throw new Error('Admin API must reject authenticated accounts without the explicit super_admin role.');
 const persistenceSafetySource = fs.readFileSync(path.join(ROOT, 'js/app.js'), 'utf8');
 const settingsSafetySource = fs.readFileSync(path.join(ROOT, 'js/admin-modules.js'), 'utf8');
 if (!persistenceSafetySource.includes("Bulk data clearing is disabled") || persistenceSafetySource.includes("['prayers','baptisms','events','members','seeded'].forEach(k=>DB.remove(k))")) throw new Error('Clear All Data must not delete cloud-backed church collections.');
