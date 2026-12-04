@@ -187,9 +187,21 @@ module.exports = function registerAuthRoutes(app, deps) {
       if(memberResult.error)throw memberResult.error;
       const member=memberResult.data&&memberResult.data.data;
       if(!member||member.status!=='approved')return fail(res,403,'Your membership is no longer approved. Contact the church office.');
+      const emailFeatures=emailFeatureConfiguration();
+      if(emailFeatures.verificationRequired && member.emailVerificationStatus==='pending' && refreshed.data.user.email_confirmed_at){
+        member.emailVerified=true;
+        member.emailVerificationStatus='verified';
+        const savedVerification=await db().from('app_records').upsert({
+          collection:'members',record_id:member.id,data:member,updated_at:new Date().toISOString()
+        },{onConflict:'collection,record_id'});
+        if(savedVerification.error)throw savedVerification.error;
+      }
+      if(emailFeatures.verificationRequired && member.emailVerified!==true)
+        return fail(res,403,'Your email address has not been verified. Please confirm it before continuing.');
       res.set('Cache-Control','no-store');
       res.json({access_token:refreshed.data.session.access_token,refresh_token:refreshed.data.session.refresh_token,expires_at:refreshed.data.session.expires_at,
-        token_type:'bearer',user:{id:member.id,name:member.name,email:member.email,role:'member',status:member.status}});
+        token_type:'bearer',user:{id:member.id,name:member.name,email:member.email,role:'member',status:member.status,
+          emailVerified:member.emailVerified===true,emailVerificationStatus:member.emailVerificationStatus||'unknown'}});
     } catch(error) {
       console.error('Member session refresh failed:',error.message);
       fail(res,503,'Your member session could not be refreshed. Please try again.');
