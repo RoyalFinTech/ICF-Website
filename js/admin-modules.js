@@ -53,33 +53,23 @@ function adminSermonsHTML(){
 }
 function showAddSermonForm(){const p=document.getElementById('add-sermon-panel');if(p)p.style.display='block'}
 function hideAddSermonForm(){const p=document.getElementById('add-sermon-panel');if(p)p.style.display='none'}
-function saveSermon(publish){
+async function saveSermon(publish){
   const title=(document.getElementById('serm-title')||{value:''}).value.trim();
   const preacher=(document.getElementById('serm-preacher')||{value:''}).value.trim();
   const date=(document.getElementById('serm-date')||{value:''}).value;
   if(!title){toast('Please enter a sermon title','','error');return}
   if(!preacher){toast('Please enter the preacher name','','error');return}
   if(!date){toast('Please select a date','','error');return}
-  const sermon={
-    id:uid(),title,preacher,date,
-    category:(document.getElementById('serm-cat')||{value:'other'}).value,
-    description:(document.getElementById('serm-desc')||{value:''}).value.trim(),
-    videoUrl:(document.getElementById('serm-video')||{value:''}).value.trim(),
-    audioUrl:(document.getElementById('serm-audio')||{value:''}).value.trim(),
-    pdfUrl:(document.getElementById('serm-pdf')||{value:''}).value.trim(),
-    published:publish,
-    views:0,
-    createdAt:new Date().toISOString()
-  };
-  DB.push('sermons',sermon);
+  const sermon={id:uid(),title,preacher,date,category:(document.getElementById('serm-cat')||{value:'other'}).value,description:(document.getElementById('serm-desc')||{value:''}).value.trim(),videoUrl:(document.getElementById('serm-video')||{value:''}).value.trim(),audioUrl:(document.getElementById('serm-audio')||{value:''}).value.trim(),pdfUrl:(document.getElementById('serm-pdf')||{value:''}).value.trim(),published:publish,views:0,createdAt:new Date().toISOString()};
+  const result=await DB.push('sermons',sermon);
+  if(result&&result.ok===false)return;
   renderAdminSection('sermons');
   toast(publish?'Sermon published! 📖':'Sermon saved as draft','','success');
-}
-function toggleSermonPublish(id){
-  const sermons=DB.get('sermons',[]);
-  const s=sermons.find(s=>s.id===id);
-  if(s){s.published=!s.published;DB.set('sermons',sermons);renderAdminSection('sermons');toast(s.published?'Sermon published':'Sermon unpublished','','success')}
-}
+ }
+async function toggleSermonPublish(id){
+  const sermons=DB.get('sermons',[]),s=sermons.find(s=>s.id===id);
+  if(s){s.published=!s.published;const result=await DB.set('sermons',sermons);if(result&&result.ok===false)return;renderAdminSection('sermons');toast(s.published?'Sermon published':'Sermon unpublished','','success')}
+ }
 
 /* ── MEDIA GALLERY MODULE ───────────────────── */
 function adminMediaHTML(){
@@ -128,20 +118,15 @@ function adminMediaHTML(){
 }
 function showAddMediaForm(){const p=document.getElementById('add-media-panel');if(p)p.style.display='block'}
 function hideAddMediaForm(){const p=document.getElementById('add-media-panel');if(p)p.style.display='none'}
-function saveMedia(){
-  const title=(document.getElementById('med-title')||{value:''}).value.trim();
-  const url=(document.getElementById('med-url')||{value:''}).value.trim();
+async function saveMedia(){
+  const title=(document.getElementById('med-title')||{value:''}).value.trim(),url=(document.getElementById('med-url')||{value:''}).value.trim();
   if(!title){toast('Please enter a title','','error');return}
   if(!url){toast('Please enter a media URL','','error');return}
-  DB.push('media',{id:uid(),title,url,
-    category:(document.getElementById('med-cat')||{value:'Other'}).value,
-    type:(document.getElementById('med-type')||{value:'image'}).value,
-    description:(document.getElementById('med-desc')||{value:''}).value.trim(),
-    createdAt:new Date().toISOString()
-  });
+  const result=await DB.push('media',{id:uid(),title,url,category:(document.getElementById('med-cat')||{value:'Other'}).value,type:(document.getElementById('med-type')||{value:'image'}).value,description:(document.getElementById('med-desc')||{value:''}).value.trim(),createdAt:new Date().toISOString()});
+  if(result&&result.ok===false)return;
   renderAdminSection('media');
   toast('Media added to gallery 📷','','success');
-}
+ }
 
 /* ── ANNOUNCEMENTS MODULE ───────────────────── */
 function adminAnnouncementsHTML(){
@@ -190,19 +175,15 @@ function adminAnnouncementsHTML(){
 }
 function showAddAnnouncementForm(){const p=document.getElementById('add-ann-panel');if(p)p.style.display='block'}
 function hideAddAnnouncementForm(){const p=document.getElementById('add-ann-panel');if(p)p.style.display='none'}
-function saveAnnouncement(){
-  const title=(document.getElementById('ann-title')||{value:''}).value.trim();
-  const content=(document.getElementById('ann-content')||{value:''}).value.trim();
+async function saveAnnouncement(){
+  const title=(document.getElementById('ann-title')||{value:''}).value.trim(),content=(document.getElementById('ann-content')||{value:''}).value.trim();
   if(!title){toast('Please enter a title','','error');return}
   if(!content){toast('Please enter the announcement content','','error');return}
-  DB.push('announcements',{id:uid(),title,content,
-    priority:(document.getElementById('ann-priority')||{value:'medium'}).value,
-    expiry:(document.getElementById('ann-expiry')||{value:''}).value||'',
-    createdAt:new Date().toISOString()
-  });
+  const result=await DB.push('announcements',{id:uid(),title,content,priority:(document.getElementById('ann-priority')||{value:'medium'}).value,expiry:(document.getElementById('ann-expiry')||{value:''}).value||'',createdAt:new Date().toISOString()});
+  if(result&&result.ok===false)return;
   renderAdminSection('announcements');
   toast('Announcement published 📢','It is now visible on the website.','success');
-}
+ }
 
 /* ── EMAIL NOTIFICATIONS MODULE ─────────────── */
 function adminNewsletterHTML(){
