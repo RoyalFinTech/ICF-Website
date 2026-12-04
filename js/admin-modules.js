@@ -90,7 +90,7 @@ function adminMediaHTML(){
     const id=escH(JSON.stringify(String(m.id||'')));
     return '<div class="card" style="overflow:hidden">'+
       '<div style="background:var(--bg2);height:140px;display:flex;align-items:center;justify-content:center;font-size:3rem;position:relative;overflow:hidden">'+
-        (safeUrl?(m.type==='video'?'<span style="font-size:2rem">▶ Video</span>':'<img src="'+escH(safeUrl)+'" alt="'+title+'" style="width:100%;height:100%;object-fit:cover" onerror="this.style.display=\\'none\\'"/>'):'📷')+
+        (safeUrl?(m.type==='video'?'<span style="font-size:2rem">▶ Video</span>':'<img src="'+escH(safeUrl)+'" alt="'+title+'" style="width:100%;height:100%;object-fit:cover" onerror="this.style.display=\'none\'"/>'):'📷')+
       '</div>'+
       '<div class="card-body" style="padding:12px 14px">'+
         '<div class="font-bold text-sm" style="margin-bottom:4px">'+title+'</div>'+
@@ -624,7 +624,7 @@ function renderGallery(){
     const eventLabel=m.eventLabel?' · '+escH(m.eventLabel):'';
     return '<div class="card" style="overflow:hidden;cursor:pointer" onclick="openLightbox('+id+')">'+
       '<div style="height:190px;background:var(--bg2);overflow:hidden;display:flex;align-items:center;justify-content:center">'+
-        (safeUrl?(m.type==='video'?'<span style="font-size:2rem">▶ Video</span>':'<img src="'+escH(safeUrl)+'" alt="'+title+'" style="width:100%;height:100%;object-fit:cover" onerror="this.parentElement.innerHTML=\\'📷\\'" loading="lazy"/>'):'<span style="font-size:2.5rem">📷</span>')+
+        (safeUrl?(m.type==='video'?'<span style="font-size:2rem">▶ Video</span>':'<img src="'+escH(safeUrl)+'" alt="'+title+'" style="width:100%;height:100%;object-fit:cover" onerror="this.parentElement.innerHTML=\'📷\'" loading="lazy"/>'):'<span style="font-size:2.5rem">📷</span>')+
       '</div>'+
       '<div style="padding:10px 14px"><div class="font-semibold text-sm">'+title+'</div><div class="text-xs text-dim">'+category+eventLabel+'</div></div>'+
     '</div>';
@@ -644,7 +644,7 @@ function openLightbox(id){
   div.onclick=function(e){if(e.target===div)div.remove()};
   div.innerHTML='<div style="max-width:860px;width:100%;text-align:center">'+
     '<button onclick="document.getElementById(\'lightbox-overlay\').remove()" style="position:fixed;top:20px;right:24px;background:none;border:none;color:#fff;font-size:2rem;cursor:pointer">✕</button>'+
-    (safeUrl?(m.type==='video'?'<a href="'+escH(safeUrl)+'" target="_blank" rel="noopener noreferrer" class="btn btn-primary">▶ Watch video</a>':'<img src="'+escH(safeUrl)+'" alt="'+escH(m.alt||m.title||'Gallery photo')+'" style="max-width:100%;max-height:80vh;border-radius:10px;object-fit:contain" onerror="this.style.display=\\'none\\'"/>'):'<div style="font-size:5rem">📷</div>')+
+    (safeUrl?(m.type==='video'?'<a href="'+escH(safeUrl)+'" target="_blank" rel="noopener noreferrer" class="btn btn-primary">▶ Watch video</a>':'<img src="'+escH(safeUrl)+'" alt="'+escH(m.alt||m.title||'Gallery photo')+'" style="max-width:100%;max-height:80vh;border-radius:10px;object-fit:contain" onerror="this.style.display=\'none\'"/>'):'<div style="font-size:5rem">📷</div>')+
     '<div style="color:#fff;margin-top:14px;font-weight:600">'+escH(m.title||'')+'</div>'+
     (m.eventLabel?'<div style="color:var(--gold);font-size:11.5px;margin-top:4px;font-weight:600">'+escH(m.eventLabel)+'</div>':'')+
     (m.description?'<div style="color:rgba(255,255,255,0.65);font-size:13px;margin-top:6px;max-width:640px;margin-left:auto;margin-right:auto">'+escH(m.description)+'</div>':'')+
