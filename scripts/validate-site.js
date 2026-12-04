@@ -193,7 +193,6 @@ const persistenceSafetySource = fs.readFileSync(path.join(ROOT, 'js/app.js'), 'u
 const settingsSafetySource = fs.readFileSync(path.join(ROOT, 'js/admin-modules.js'), 'utf8');
 if (!persistenceSafetySource.includes("Bulk data clearing is disabled") || persistenceSafetySource.includes("['prayers','baptisms','events','members','seeded'].forEach(k=>DB.remove(k))")) throw new Error('Clear All Data must not delete cloud-backed church collections.');
 if (settingsSafetySource.includes('onclick="clearAllData()"') || !settingsSafetySource.includes('Reset All Data (Disabled)')) throw new Error('Admin Danger Zone must keep bulk clearing disabled and non-interactive.');
-const apiBridgeSource = fs.readFileSync(path.join(ROOT, 'js/api-bridge.js'), 'utf8');
 if (!apiBridgeSource.includes('return sync(key,next).then(function (saved) { return saved.ok===false ? saved : item; });') || !apiBridgeSource.includes("return {ok:false,error:error};")) throw new Error('DB.push must return one server-confirmed save result and surface public submission failures.');
 const adminMutationSource = fs.readFileSync(path.join(ROOT, 'js/admin-modules.js'), 'utf8');
 for (const signature of ['async function sendEmail()', 'async function saveLivestreamConfig()', 'async function startLivestream()', 'async function stopLivestream()', 'window.icfAddChurchRole=async function()', 'window.icfUpdateMemberRoles=async function(id,control)', 'window.icfSetMemberPublic=async function(id,visible)', 'window.icfMarkMemberEmailVerified=async function(id)']) {
