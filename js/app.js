@@ -1095,13 +1095,14 @@ function closePrayerModal(){
   if(f)f.querySelectorAll('input,textarea').forEach(el=>{el.type==='checkbox'?el.checked=false:el.value=''});
   const ng=document.getElementById('prayer-name-group');if(ng)ng.style.display='block';
 }
-function submitPrayerForm(){
+async function submitPrayerForm(){
   const anon=document.getElementById('anon-checkbox')&&document.getElementById('anon-checkbox').checked;
   const name=(document.getElementById('pf-name')||{value:''}).value.trim();
   const req=(document.getElementById('pf-request')||{value:''}).value.trim();
   if(!anon&&!name){toast('Please enter your name','','error');return}
   if(!req){toast('Please enter your prayer request','','error');return}
-  DB.push('prayers',{id:uid(),requesterName:anon?'Anonymous':name,email:(document.getElementById('pf-email')||{value:''}).value.trim(),category:(document.getElementById('pf-category')||{value:'other'}).value,request:req,status:'pending',adminNote:'',anonymous:!!anon,createdAt:new Date().toISOString()});
+  const result=await DB.push('prayers',{id:uid(),requesterName:anon?'Anonymous':name,email:(document.getElementById('pf-email')||{value:''}).value.trim(),category:(document.getElementById('pf-category')||{value:'other'}).value,request:req,status:'pending',adminNote:'',anonymous:!!anon,createdAt:new Date().toISOString()});
+  if(result&&result.ok===false)return;
   closePrayerModal();renderPrayers();toast('Prayer request submitted 🙏','Our team will intercede on your behalf.','success');
 }
 
@@ -1115,14 +1116,15 @@ function renderBaptisms(){
 }
 function openBaptismModal(){document.getElementById('baptism-modal').classList.add('open')}
 function closeBaptismModal(){document.getElementById('baptism-modal').classList.remove('open');document.getElementById('baptism-form').querySelectorAll('input,textarea').forEach(el=>el.value='')}
-function submitBaptismForm(){
+async function submitBaptismForm(){
   const n=(document.getElementById('bf-name')||{value:''}).value.trim();
   const ph=(document.getElementById('bf-phone')||{value:''}).value.trim();
   const dt=(document.getElementById('bf-date')||{value:''}).value;
   if(!n){toast('Please enter your full name','','error');return}
   if(!ph){toast('Please enter your phone number','','error');return}
   if(!dt){toast('Please select a baptism date','','error');return}
-  DB.push('baptisms',{id:uid(),fullName:n,phone:ph,email:(document.getElementById('bf-email')||{value:''}).value.trim(),testimony:(document.getElementById('bf-testimony')||{value:''}).value.trim(),preferredDate:dt,status:'pending',adminNote:'',createdAt:new Date().toISOString()});
+  const result=await DB.push('baptisms',{id:uid(),fullName:n,phone:ph,email:(document.getElementById('bf-email')||{value:''}).value.trim(),testimony:(document.getElementById('bf-testimony')||{value:''}).value.trim(),preferredDate:dt,status:'pending',adminNote:'',createdAt:new Date().toISOString()});
+  if(result&&result.ok===false)return;
   closeBaptismModal();renderBaptisms();toast('Baptism booking received 💧','We will contact you to confirm.','success');
 }
 
@@ -1497,17 +1499,18 @@ async function saveAdminNote(){
 /* ── Add Member Modal ── */
 function openAddMemberModal(){document.getElementById('add-member-modal').classList.add('open')}
 function closeAddMemberModal(){document.getElementById('add-member-modal').classList.remove('open');document.getElementById('add-member-form').querySelectorAll('input').forEach(el=>el.value='')}
-function submitAddMemberForm(){
+async function submitAddMemberForm(){
   const n=(document.getElementById('am-name')||{value:''}).value.trim();
   if(!n){toast('Please enter a name','','error');return}
-  DB.push('members',{id:uid(),name:n,email:(document.getElementById('am-email')||{value:''}).value.trim(),phone:(document.getElementById('am-phone')||{value:''}).value.trim(),address:'',role:(document.getElementById('am-role')||{value:'member'}).value,status:'approved',joinedAt:new Date().toISOString()});
+  const result=await DB.push('members',{id:uid(),name:n,email:(document.getElementById('am-email')||{value:''}).value.trim(),phone:(document.getElementById('am-phone')||{value:''}).value,address:'',role:(document.getElementById('am-role')||{value:'member'}).value,status:'approved',joinedAt:new Date().toISOString()});
+  if(result&&result.ok===false)return;
   closeAddMemberModal();renderAdminSection('members');toast('Member added','','success');
 }
 
 /* ── Add Event Modal ── */
 function openAddEventModal(){document.getElementById('add-event-modal').classList.add('open')}
 function closeAddEventModal(){document.getElementById('add-event-modal').classList.remove('open');document.getElementById('add-event-form').querySelectorAll('input,textarea').forEach(el=>el.value='')}
-function submitAddEventForm(){
+async function submitAddEventForm(){
   const ti=(document.getElementById('ae-title')||{value:''}).value.trim();
   const da=(document.getElementById('ae-date')||{value:''}).value;
   const lo=(document.getElementById('ae-location')||{value:''}).value.trim();
@@ -1516,7 +1519,8 @@ function submitAddEventForm(){
   if(!da){toast('Please select a start date','','error');return}
   if(!lo){toast('Please enter a location','','error');return}
   if(!de){toast('Please enter a description','','error');return}
-  DB.push('events',{id:uid(),title:ti,date:da,endDate:(document.getElementById('ae-enddate')||{value:''}).value,location:lo,description:de,type:(document.getElementById('ae-type')||{value:'other'}).value,speaker:(document.getElementById('ae-speaker')||{value:''}).value.trim(),createdAt:new Date().toISOString()});
+  const result=await DB.push('events',{id:uid(),title:ti,date:da,endDate:(document.getElementById('ae-enddate')||{value:''}).value,location:lo,description:de,type:(document.getElementById('ae-type')||{value:'other'}).value,speaker:(document.getElementById('ae-speaker')||{value:''}).value.trim(),createdAt:new Date().toISOString()});
+  if(result&&result.ok===false)return;
   closeAddEventModal();renderAdminSection('events');toast('Event added','','success');
 }
 
