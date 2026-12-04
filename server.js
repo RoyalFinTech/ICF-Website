@@ -274,7 +274,7 @@ const resendLimit = rateLimit({ windowMs:60*60*1000, limit:3, standardHeaders:'d
 
 app.get('/health', function (req,res) { res.json({ status:'ok', service:'icf-gambia', storageConfigured:configured, timestamp:new Date().toISOString() }); });
 
-registerAuthRoutes(app, { loginLimit, publicLimit, signupLimit, recoveryLimit, resendLimit, requireStorage, authClient, db, fail, insertRecord, crypto });
+registerAuthRoutes(app, { loginLimit, publicLimit, signupLimit, recoveryLimit, resendLimit, requireStorage, authClient, db, fail, insertRecord, crypto, permissionsForRole });
 registerPublicRoutes(app, { requireStorage, fail, PUBLIC_COLLECTIONS, readCollection, PUBLIC_SUBMISSIONS, publicLimit, publicRecord, insertRecord, authClient, db, multer, crypto, PRIVATE_BUCKET });
 registerAdminRoutes(app, { requireStorage, requireAdmin, requireAdminPermission, fail, COLLECTIONS, readCollection, validCollection, replaceCollection, multer, MAX_UPLOAD_BYTES, path, crypto, PUBLIC_BUCKET, PRIVATE_BUCKET, normalizeRecord: normalizeRecord, db, canAccessCollection });
 let homepageHtml = null;
