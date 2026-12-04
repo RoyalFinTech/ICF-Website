@@ -59,12 +59,12 @@ module.exports = function registerPublicRoutes(app, deps) {
         let records = await readCollection(collection);
         if (collection === 'sermons') records = records.filter(function (item) { return item.published !== false; });
         if (collection === 'announcements') records = records.filter(function (item) { return !item.expiry || new Date(item.expiry) >= new Date(); });
-        if (collection === 'prayers') records = records.filter(function (item) { return item.status === 'praying' || item.status === 'answered'; }).map(function (item) {
-          return { id:item.id, requesterName:item.anonymous ? 'Anonymous' : String(item.requesterName || 'Church member'),
+        if (collection === 'prayers') records = records.filter(function (item) { return item.publicShareConsent === true && (item.status === 'praying' || item.status === 'answered'); }).map(function (item) {
+          return { id:item.id, requesterName:'Anonymous',
             category:item.category, request:item.request, status:item.status,
             adminNote:item.status === 'answered' ? item.adminNote : '', anonymous:Boolean(item.anonymous), createdAt:item.createdAt };
         });
-        if (collection === 'baptisms') records = records.filter(function (item) { return item.status === 'approved'; }).map(function (item) {
+        if (collection === 'baptisms') records = records.filter(function (item) { return item.publicShareConsent === true && item.status === 'approved'; }).map(function (item) {
           return { id:item.id, fullName:item.fullName, preferredDate:item.preferredDate, status:item.status, createdAt:item.createdAt };
         });
         return [collection, records];

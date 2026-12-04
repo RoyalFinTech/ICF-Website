@@ -196,7 +196,7 @@ function publicRecord(collection, body) {
     if (!anonymous && !name) throw new Error('Please provide your name or choose anonymous submission.');
     return { id:id, requesterName:anonymous ? 'Anonymous' : name.slice(0,120), email:String(source.email || '').slice(0,254),
       category:String(source.category || 'other').slice(0,80), request:request, status:'pending', adminNote:'',
-      anonymous:anonymous, createdAt:createdAt };
+      anonymous:anonymous, publicShareConsent:source.publicShareConsent === true, createdAt:createdAt };
   }
   if (collection === 'baptisms') {
     const name = String(source.fullName || '').trim();
@@ -204,7 +204,7 @@ function publicRecord(collection, body) {
     const date = String(source.preferredDate || '').trim();
     if (name.length < 2 || phone.length < 6 || !/^\d{4}-\d{2}-\d{2}$/.test(date)) throw new Error('Please provide your name, phone number, and a valid preferred baptism date.');
     return { id:id, fullName:name.slice(0,120), phone:phone.slice(0,40), email:String(source.email || '').slice(0,254),
-      testimony:String(source.testimony || '').slice(0,3000), preferredDate:date, status:'pending', adminNote:'', createdAt:createdAt };
+      testimony:String(source.testimony || '').slice(0,3000), preferredDate:date, publicShareConsent:source.publicShareConsent === true, status:'pending', adminNote:'', createdAt:createdAt };
   }
   if (collection === 'contactMessages') {
     const name = String(source.name || '').trim();
@@ -270,7 +270,7 @@ app.get('/health', function (req,res) { res.json({ status:'ok', service:'icf-gam
 
 registerAuthRoutes(app, { loginLimit, publicLimit, signupLimit, recoveryLimit, resendLimit, requireStorage, authClient, db, fail, insertRecord, crypto });
 registerPublicRoutes(app, { requireStorage, fail, PUBLIC_COLLECTIONS, readCollection, PUBLIC_SUBMISSIONS, publicLimit, publicRecord, insertRecord, authClient, db, multer, crypto, PRIVATE_BUCKET });
-registerAdminRoutes(app, { requireStorage, requireAdmin, fail, COLLECTIONS, readCollection, validCollection, replaceCollection, multer, MAX_UPLOAD_BYTES, path, crypto, PUBLIC_BUCKET, PRIVATE_BUCKET, db });
+registerAdminRoutes(app, { requireStorage, requireAdmin, fail, COLLECTIONS, readCollection, validCollection, replaceCollection, multer, MAX_UPLOAD_BYTES, path, crypto, PUBLIC_BUCKET, PRIVATE_BUCKET, normalizeRecord: normalizeRecord, db });
 let homepageHtml = null;
 app.get('/',function (req,res) {
   try {

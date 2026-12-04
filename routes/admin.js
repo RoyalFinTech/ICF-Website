@@ -4,7 +4,7 @@ module.exports = function registerAdminRoutes(app, deps) {
   const {
     requireStorage, requireAdmin, fail, COLLECTIONS, readCollection, validCollection,
     replaceCollection, multer, MAX_UPLOAD_BYTES, path, crypto, PUBLIC_BUCKET,
-    PRIVATE_BUCKET, db
+    PRIVATE_BUCKET, normalizeRecord, db
   } = deps;
 
 

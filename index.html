@@ -809,6 +809,7 @@
         </select>
       </div>
       <div class="form-group"><label class="form-label">Prayer Request</label><textarea class="form-textarea" id="pf-request" rows="4" placeholder="Share your prayer request..."></textarea></div>
+      <div class="form-group"><label class="form-label" style="display:flex;align-items:flex-start;gap:8px;cursor:pointer"><input type="checkbox" id="pf-public-consent" style="margin-top:3px;accent-color:var(--gold)"/> I give ICF permission to share this prayer request publicly on the church website. This is optional.</label></div>
       <div style="display:flex;gap:10px;margin-top:4px">
         <button type="button" class="btn btn-outline" style="flex:1" onclick="closePrayerModal()">Cancel</button>
         <button type="button" class="btn btn-primary" style="flex:2" onclick="submitPrayerForm()">🙏 Submit Request</button>
@@ -827,6 +828,7 @@
       <div class="form-group"><label class="form-label">Email <span>(Optional)</span></label><input class="form-input" type="email" id="bf-email" placeholder="your@email.com"/></div>
       <div class="form-group"><label class="form-label">Brief Testimony <span>(Optional)</span></label><textarea class="form-textarea" id="bf-testimony" rows="3" placeholder="Share how you came to faith..."></textarea></div>
       <div class="form-group"><label class="form-label">Preferred Baptism Date *</label><input class="form-input" type="date" id="bf-date"/></div>
+      <div class="form-group"><label class="form-label" style="display:flex;align-items:flex-start;gap:8px;cursor:pointer"><input type="checkbox" id="bf-public-consent" style="margin-top:3px;accent-color:var(--gold)"/> I give ICF permission to share my name and baptism date publicly on the church website. This is optional.</label></div>
       <div style="display:flex;gap:10px">
         <button type="button" class="btn btn-outline" style="flex:1" onclick="closeBaptismModal()">Cancel</button>
         <button type="button" class="btn btn-primary" style="flex:2" onclick="submitBaptismForm()">💧 Submit Booking</button>
