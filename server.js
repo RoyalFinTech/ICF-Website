@@ -6,6 +6,7 @@ const buildHomepage = require('./scripts/build-homepage');
 const registerAuthRoutes = require('./routes/auth');
 const registerPublicRoutes = require('./routes/public');
 const registerAdminRoutes = require('./routes/admin');
+const { permissionsForRole, canAccessCollection, canUsePermission } = require('./lib/admin-permissions');
 const express = require('express');
 const helmet = require('helmet');
 const cors = require('cors');
@@ -166,12 +167,17 @@ async function adminIdentity(token) {
   const role = await db().from('admin_users').select('role,display_name').eq('user_id', checked.data.user.id).maybeSingle();
   if (role.error) throw role.error;
   if (!role.data) return { error: 'This account has not been granted administrator access.', status: 403 };
-  // Only explicitly provisioned super administrators may enter the admin API.
-  // Church ministry/member roles are separate and never grant portal privileges.
-  if (String(role.data.role || '').toLowerCase() !== 'super_admin') {
-    return { error: 'This account does not have the required administrator permission.', status: 403 };
-  }
-  return { user: checked.data.user, admin: role.data };
+  const roleName = String(role.data.role || '').toLowerCase();
+  const permissions = permissionsForRole(roleName);
+  if (!permissions.length) return { error: 'This account does not have an active administrator role.', status: 403 };
+  return { user: checked.data.user, admin: Object.assign({}, role.data, { permissions: permissions }) };
+}
+function requireAdminPermission(permission) {
+  return function (req,res,next) {
+    const role = req.identity && req.identity.admin && req.identity.admin.role;
+    if (!canUsePermission(role,permission)) return fail(res,403,'Your administrator role does not allow this action.');
+    next();
+  };
 }
 async function requireAdmin(req, res, next) {
   try {
@@ -270,7 +276,7 @@ app.get('/health', function (req,res) { res.json({ status:'ok', service:'icf-gam
 
 registerAuthRoutes(app, { loginLimit, publicLimit, signupLimit, recoveryLimit, resendLimit, requireStorage, authClient, db, fail, insertRecord, crypto });
 registerPublicRoutes(app, { requireStorage, fail, PUBLIC_COLLECTIONS, readCollection, PUBLIC_SUBMISSIONS, publicLimit, publicRecord, insertRecord, authClient, db, multer, crypto, PRIVATE_BUCKET });
-registerAdminRoutes(app, { requireStorage, requireAdmin, fail, COLLECTIONS, readCollection, validCollection, replaceCollection, multer, MAX_UPLOAD_BYTES, path, crypto, PUBLIC_BUCKET, PRIVATE_BUCKET, normalizeRecord: normalizeRecord, db });
+registerAdminRoutes(app, { requireStorage, requireAdmin, requireAdminPermission, fail, COLLECTIONS, readCollection, validCollection, replaceCollection, multer, MAX_UPLOAD_BYTES, path, crypto, PUBLIC_BUCKET, PRIVATE_BUCKET, normalizeRecord: normalizeRecord, db, canAccessCollection });
 let homepageHtml = null;
 app.get('/',function (req,res) {
   try {
