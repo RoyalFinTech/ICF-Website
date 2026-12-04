@@ -853,7 +853,8 @@ function adminAdministratorsHTML(){
     '<div class="admin-card" style="padding:18px;margin:18px 0"><h3>Grant administrator access</h3><div class="form-group"><label class="form-label">Approved member</label><select id="icf-admin-member" class="form-select"><option value="">Choose an approved member</option>'+options+'</select></div>'+
     '<div class="form-group"><label class="form-label">Administrator role</label><select id="icf-admin-role" class="form-select"><option value="senior_pastor">Senior Pastor</option><option value="junior_pastor">Junior Pastor</option><option value="media_admin">Media Administrator</option><option value="worship_admin">Worship Administrator</option></select></div>'+
     '<button class="btn btn-primary" type="button" onclick="assignIcfAdministrator()">Grant access</button></div>'+
-    '<div class="admin-card" style="padding:18px"><h3>Current administrators</h3><div id="icf-admin-list"><div class="spinner"></div></div></div></section>';
+    '<div class="admin-card" style="padding:18px"><h3>Current administrators</h3><div id="icf-admin-list"><div class="spinner"></div></div></div>'+
+    '<div class="admin-card" style="padding:18px;margin-top:18px"><div style="display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap"><h3>Administrator Audit Trail</h3><button class="btn btn-sm btn-outline" type="button" onclick="loadAdminAudit()">Refresh activity</button></div><p class="text-dim">Recent administrator approvals, access changes, record edits, uploads and broadcast actions.</p><div id="icf-admin-audit"><div class="spinner"></div></div></div></section>';
 }
 window.loadAdminAdministrators=async function(){
   var host=document.getElementById('icf-admin-list');if(!host)return;
@@ -868,6 +869,22 @@ window.loadAdminAdministrators=async function(){
         return '<tr><td>'+escH(row.display_name||'ICF Administrator')+'</td><td>'+escH(row.email||'—')+'</td><td>'+escH(String(row.role||'').replace(/_/g,' '))+'</td><td>'+action+'</td></tr>';
       }).join('')+'</tbody></table></div>';
   }catch(error){host.innerHTML='<p class="text-error">'+escH(error.message||'Could not load administrators.')+'</p>';}
+  await window.loadAdminAudit();
+};
+window.loadAdminAudit=async function(){
+  var host=document.getElementById('icf-admin-audit');if(!host)return;
+  host.innerHTML='<div class="spinner"></div>';
+  try{
+    var result=await window.ICFAdminRequest('/admin/audit?limit=50'),rows=result.entries||[];
+    if(!rows.length){host.innerHTML='<p class="text-dim">No administrator activity has been recorded yet.</p>';return;}
+    host.innerHTML='<div class="table-wrap"><table class="admin-table"><thead><tr><th>Date / Time</th><th>Administrator</th><th>Role</th><th>Action</th><th>Area / Record</th></tr></thead><tbody>'+
+      rows.map(function(row){
+        var date=row.created_at?new Date(row.created_at).toLocaleString():'—';
+        var action=String(row.action||'admin.action').replace(/[._]/g,' ');
+        var resource=String(row.resource_type||'')+(row.resource_id?' · '+String(row.resource_id).slice(0,18):'');
+        return '<tr><td>'+escH(date)+'</td><td>'+escH(row.actor_name||row.actor_email||'Administrator')+'<br><small>'+escH(row.actor_email||'')+'</small></td><td>'+escH(String(row.actor_role||'').replace(/_/g,' '))+'</td><td>'+escH(action)+'</td><td>'+escH(resource)+'</td></tr>';
+      }).join('')+'</tbody></table></div>';
+  }catch(error){host.innerHTML='<p class="text-error">'+escH(error.message||'Could not load audit activity.')+'</p>';}
 };
 window.assignIcfAdministrator=async function(){
   var member=document.getElementById('icf-admin-member'),role=document.getElementById('icf-admin-role');

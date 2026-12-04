@@ -276,6 +276,58 @@ app.get('/health', function (req,res) { res.json({ status:'ok', service:'icf-gam
 
 registerAuthRoutes(app, { loginLimit, publicLimit, signupLimit, recoveryLimit, resendLimit, requireStorage, authClient, db, fail, insertRecord, crypto, permissionsForRole });
 registerPublicRoutes(app, { requireStorage, fail, PUBLIC_COLLECTIONS, readCollection, PUBLIC_SUBMISSIONS, publicLimit, publicRecord, insertRecord, authClient, db, multer, crypto, PRIVATE_BUCKET });
+// Record successful administrator mutations without storing request bodies, secrets, or tokens.
+app.use('/api/admin', function (req, res, next) {
+  if (!['POST','PUT','PATCH','DELETE'].includes(req.method)) return next();
+  res.on('finish', function () {
+    if (res.statusCode < 200 || res.statusCode >= 400 || !req.identity || !req.identity.user || !req.identity.admin) return;
+    const route = String(req.originalUrl || req.path || '').split('?')[0].slice(0, 300);
+    const parts = route.split('/').filter(Boolean);
+    const collectionIndex = parts.indexOf('records') + 1;
+    const collection = collectionIndex > 0 ? String(parts[collectionIndex] || '').slice(0, 80) : '';
+    const recordId = collectionIndex > 0 ? String(parts[collectionIndex + 1] || '').slice(0, 150) : '';
+    let action = 'admin.action';
+    if (/\/administrators\/?$/.test(route) && req.method === 'POST') action = 'administrator.access.granted';
+    else if (/\/administrators\//.test(route) && req.method === 'DELETE') action = 'administrator.access.revoked';
+    else if (collection === 'members' && req.method === 'PUT') {
+      const status = String((req.body || {}).status || '').toLowerCase();
+      action = status === 'approved' ? 'member.approved' : (status === 'suspended' ? 'member.suspended' : 'member.updated');
+    } else if (collection && req.method === 'PUT') action = 'church_record.updated';
+    else if (collection && req.method === 'DELETE') action = collection === 'members' ? 'member.deleted' : 'church_record.deleted';
+    else if (route.indexOf('/broadcast/') !== -1) action = 'broadcast.configuration.changed';
+    else if (route.indexOf('/uploads') !== -1) action = 'media.uploaded';
+    const details = { method: req.method, route: route, collection: collection, recordId: recordId, responseStatus: res.statusCode };
+    db().from('admin_audit_logs').insert({
+      actor_user_id: req.identity.user.id,
+      actor_email: String(req.identity.user.email || '').slice(0, 254),
+      actor_name: String(req.identity.admin.display_name || '').slice(0, 120),
+      actor_role: String(req.identity.admin.role || '').slice(0, 60),
+      action: action,
+      resource_type: collection || (route.indexOf('/administrators') !== -1 ? 'administrator' : 'admin'),
+      resource_id: recordId,
+      details: details
+    }).then(function (result) {
+      if (result.error) console.error('Administrator audit write failed:', result.error.message);
+    }).catch(function (error) { console.error('Administrator audit write failed:', error.message); });
+  });
+  next();
+});
+app.get('/api/admin/audit', requireStorage, requireAdmin, requireAdminPermission('manage_admins'), async function (req, res) {
+  try {
+    const limit = Math.max(1, Math.min(100, Number(req.query.limit) || 50));
+    const offset = Math.max(0, Math.min(10000, Number(req.query.offset) || 0));
+    const result = await db().from('admin_audit_logs')
+      .select('id,actor_user_id,actor_email,actor_name,actor_role,action,resource_type,resource_id,details,created_at')
+      .order('created_at', { ascending: false }).range(offset, offset + limit - 1);
+    if (result.error) throw result.error;
+    res.set('Cache-Control', 'no-store');
+    res.json({ entries: result.data || [], limit: limit, offset: offset });
+  } catch (error) {
+    console.error('Administrator audit read failed:', error.message);
+    fail(res, 503, 'Could not load the administrator audit trail.');
+  }
+});
+
 registerAdminRoutes(app, { requireStorage, requireAdmin, requireAdminPermission, fail, COLLECTIONS, readCollection, validCollection, replaceCollection, multer, MAX_UPLOAD_BYTES, path, crypto, PUBLIC_BUCKET, PRIVATE_BUCKET, normalizeRecord: normalizeRecord, db, canAccessCollection });
 let homepageHtml = null;
 app.get('/',function (req,res) {
