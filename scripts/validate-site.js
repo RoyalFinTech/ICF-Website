@@ -32,6 +32,8 @@ for (const [name, source] of [['phone camera client',cameraClientSource],['worsh
   try { new Function(source); } catch (error) { throw new Error(name + ' contains a JavaScript syntax error: ' + error.message); }
 }
 const worshipStudioTemplate = fs.readFileSync(path.join(ROOT, 'js/worship-studio.js'), 'utf8');
+const adminPortalTemplate = fs.readFileSync(path.join(ROOT, 'views/pages/admin-portal.html'), 'utf8');
+if (!adminPortalTemplate.includes('Worship Broadcast</button>') || !worshipStudioTemplate.includes('Worship Broadcast Studio</h2>') || worshipStudioTemplate.includes('Worship &amp; Broadcast Studio</h2>')) throw new Error('Admin navigation and studio heading must use the approved Worship Broadcast naming.');
 if (!worshipStudioTemplate.includes("var allowed=['image/jpeg','image/png','image/webp']") || !worshipStudioTemplate.includes('The uploaded image URL could not be opened') || !worshipStudioTemplate.includes('15 MB or smaller')) throw new Error('Worship Studio logo and flyer uploads must validate image type, size and successful image loading before publishing.');
 if (!broadcastRoutesSource.includes("recording_status:'cloud_recording'")) throw new Error('Cloud recording must use the allowed broadcast_sessions cloud_recording status enum.');
 if (!broadcastRoutesSource.includes("let recoveryRow=null") || !broadcastRoutesSource.includes(".eq('id',row.broadcast_session_id)") || !broadcastRoutesSource.includes("recoveryRow&&recoveryRow.id") || !broadcastRoutesSource.includes("recoveryRow&&recoveryRow.broadcast_session_id")) throw new Error('Archive recovery must persist recording and session status against the original database row IDs, not the recovery URL placeholder.');
