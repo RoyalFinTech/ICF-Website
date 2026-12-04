@@ -844,3 +844,46 @@ window.icfDeleteChurchRole=async function(id){if(!confirm('Remove this role from
 window.icfUpdateMemberRoles=async function(id,control){var wrap=control.closest('[data-member-roles]');if(!wrap)return;var ids=Array.from(wrap.querySelectorAll('input:checked')).map(function(x){return x.value;}),catalog=(DB.get('churchRoles',[])[0]||{}).items||[],roles=catalog.filter(function(x){return ids.indexOf(x.id)!==-1;}).map(function(x){return {id:x.id,name:x.name,type:x.type};}),members=DB.get('members',[]),member=members.find(function(x){return x.id===id;});if(member){member.roles=roles;var result=await DB.set('members',members);if(result&&result.ok===false)return;toast('Member roles updated','','success');}};
 window.icfSetMemberPublic=async function(id,visible){var members=DB.get('members',[]),member=members.find(function(x){return x.id===id;});if(member){member.directoryVisible=!!visible;var result=await DB.set('members',members);if(result&&result.ok===false)return;toast('Directory visibility updated','','success');}};
 window.icfMarkMemberEmailVerified=async function(id){var members=DB.get('members',[]),member=members.find(function(x){return String(x.id)===String(id);});if(!member){toast('Member not found','','error');return;}if(member.emailVerified===true){toast('Email already verified','','info');return;}var method=prompt('How did you independently confirm that this member controls '+(member.email||'this email address')+'? Enter EMAIL_REPLY or SECURE_EXTERNAL_CHECK.');method=String(method||'').trim().toUpperCase();if(['EMAIL_REPLY','SECURE_EXTERNAL_CHECK'].indexOf(method)<0){toast('Verification not recorded','Choose an approved verification method.','warning');return;}var note=prompt('Record a short note describing the verification evidence (at least 8 characters).');note=String(note||'').trim();if(note.length<8){toast('Verification not recorded','A short evidence note is required.','warning');return;}if(!confirm('Record this email address as verified? Only continue after confirming the member controls the address.'))return;member.emailVerified=true;member.emailVerificationStatus='verified_manual';member.emailVerificationMethod=method;member.emailVerificationNote=note.slice(0,300);member.emailVerifiedAt=new Date().toISOString();var result=await DB.set('members',members);if(result&&result.ok===false)return;renderAdminSection('members');toast('Email verification recorded','The admin attestation has been saved.','success');};
+
+/* ── SUPER ADMIN: ADMINISTRATOR ACCESS ───────── */
+function adminAdministratorsHTML(){
+  var members=DB.get('members',[]).filter(function(m){return m.status==='approved'&&m.authUserId;});
+  var options=members.map(function(m){return '<option value="'+escH(m.id)+'">'+escH(m.name||m.fullName||m.email||'Approved member')+' — '+escH(m.email||'')+'</option>';}).join('');
+  return '<section><h2 class="section-title">🛡️ Administrator Access</h2><p class="text-dim">Only Super Admin can grant or remove administrator access. Approved members use their existing email and password to sign in.</p>'+
+    '<div class="admin-card" style="padding:18px;margin:18px 0"><h3>Grant administrator access</h3><div class="form-group"><label class="form-label">Approved member</label><select id="icf-admin-member" class="form-select"><option value="">Choose an approved member</option>'+options+'</select></div>'+
+    '<div class="form-group"><label class="form-label">Administrator role</label><select id="icf-admin-role" class="form-select"><option value="senior_pastor">Senior Pastor</option><option value="junior_pastor">Junior Pastor</option><option value="media_admin">Media Administrator</option><option value="worship_admin">Worship Administrator</option></select></div>'+
+    '<button class="btn btn-primary" type="button" onclick="assignIcfAdministrator()">Grant access</button></div>'+
+    '<div class="admin-card" style="padding:18px"><h3>Current administrators</h3><div id="icf-admin-list"><div class="spinner"></div></div></div></section>';
+}
+window.loadAdminAdministrators=async function(){
+  var host=document.getElementById('icf-admin-list');if(!host)return;
+  try{
+    var result=await window.ICFAdminRequest('/admin/administrators');
+    var rows=result.administrators||[];
+    if(!rows.length){host.innerHTML='<p class="text-dim">No administrator accounts found.</p>';return;}
+    host.innerHTML='<div class="table-wrap"><table class="admin-table"><thead><tr><th>Name</th><th>Email</th><th>Role</th><th>Action</th></tr></thead><tbody>'+
+      rows.map(function(row){
+        var protectedRole=row.role==='super_admin';
+        var action=protectedRole?'<span class="text-dim">Protected</span>':'<button class="btn btn-sm btn-outline" type="button" onclick="removeIcfAdministrator(\''+escH(row.user_id)+'\')">Remove access</button>';
+        return '<tr><td>'+escH(row.display_name||'ICF Administrator')+'</td><td>'+escH(row.email||'—')+'</td><td>'+escH(String(row.role||'').replace(/_/g,' '))+'</td><td>'+action+'</td></tr>';
+      }).join('')+'</tbody></table></div>';
+  }catch(error){host.innerHTML='<p class="text-error">'+escH(error.message||'Could not load administrators.')+'</p>';}
+};
+window.assignIcfAdministrator=async function(){
+  var member=document.getElementById('icf-admin-member'),role=document.getElementById('icf-admin-role');
+  if(!member||!member.value){toast('Choose a member','Select an approved member first.','warning');return;}
+  if(!confirm('Grant '+role.value.replace(/_/g,' ')+' administrator access to this approved member?'))return;
+  try{
+    await window.ICFAdminRequest('/admin/administrators',{method:'POST',body:{memberId:member.value,role:role.value}});
+    toast('Administrator access granted','The member can now sign in with their existing account.','success');
+    member.value='';await window.loadAdminAdministrators();
+  }catch(error){toast('Could not grant access',error.message||'Please try again.','error');}
+};
+window.removeIcfAdministrator=async function(userId){
+  if(!confirm('Remove this person’s administrator access? Their ordinary member account will remain active.'))return;
+  try{
+    await window.ICFAdminRequest('/admin/administrators/'+encodeURIComponent(userId),{method:'DELETE'});
+    toast('Access removed','The member account has not been deleted.','success');
+    await window.loadAdminAdministrators();
+  }catch(error){toast('Could not remove access',error.message||'Please try again.','error');}
+};

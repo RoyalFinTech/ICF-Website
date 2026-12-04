@@ -2,11 +2,53 @@
 
 module.exports = function registerAdminRoutes(app, deps) {
   const {
-    requireStorage, requireAdmin, fail, COLLECTIONS, readCollection, validCollection,
+    requireStorage, requireAdmin, requireAdminPermission, fail, COLLECTIONS, readCollection, validCollection, canAccessCollection,
     replaceCollection, multer, MAX_UPLOAD_BYTES, path, crypto, PUBLIC_BUCKET,
     PRIVATE_BUCKET, normalizeRecord, db
   } = deps;
 
+
+  app.get('/api/admin/administrators', requireStorage, requireAdmin, requireAdminPermission('manage_admins'), async function(req,res) {
+    try {
+      const result=await db().from('admin_users').select('user_id,display_name,role,created_at').order('created_at',{ascending:true});
+      if(result.error)throw result.error;
+      const memberRows=await db().from('app_records').select('data').eq('collection','members');
+      if(memberRows.error)throw memberRows.error;
+      const members=new Map((memberRows.data||[]).map(function(row){return [String((row.data||{}).authUserId||''),row.data||{}];}));
+      res.json({administrators:(result.data||[]).map(function(row){const m=members.get(String(row.user_id))||{};return {user_id:row.user_id,display_name:row.display_name,role:row.role,created_at:row.created_at,email:m.email||'',member_id:m.id||''};})});
+    } catch(error){console.error('Administrator list failed:',error.message);fail(res,503,'Could not load administrator accounts.');}
+  });
+  app.post('/api/admin/administrators', requireStorage, requireAdmin, requireAdminPermission('manage_admins'), async function(req,res) {
+    const memberId=String((req.body||{}).memberId||'').trim();
+    const role=String((req.body||{}).role||'').trim().toLowerCase();
+    const allowedRoles=new Set(['senior_pastor','junior_pastor','media_admin','worship_admin']);
+    if(!memberId||memberId.length>150||!allowedRoles.has(role))return fail(res,400,'Choose an approved member and a supported administrator role.');
+    try {
+      const found=await db().from('app_records').select('data').eq('collection','members').eq('record_id',memberId).maybeSingle();
+      if(found.error)throw found.error;
+      const member=found.data&&found.data.data;
+      if(!member||member.status!=='approved')return fail(res,409,'Only approved ICF members can be granted administrator access.');
+      const userId=String(member.authUserId||'');
+      if(!userId)return fail(res,409,'This member account is not linked to a sign-in identity. Ask the member to complete account registration first.');
+      const saved=await db().from('admin_users').upsert({user_id:userId,display_name:String(member.name||member.fullName||member.email||'ICF Administrator').slice(0,120),role:role},{onConflict:'user_id'}).select('user_id,display_name,role,created_at').single();
+      if(saved.error)throw saved.error;
+      res.status(201).json({administrator:saved.data});
+    } catch(error){console.error('Administrator assignment failed:',error.message);fail(res,503,'Could not assign administrator access.');}
+  });
+  app.delete('/api/admin/administrators/:userId', requireStorage, requireAdmin, requireAdminPermission('manage_admins'), async function(req,res) {
+    const userId=String(req.params.userId||'');
+    if(!userId||userId.length>80)return fail(res,400,'Invalid administrator account.');
+    if(userId===String(req.identity.user.id))return fail(res,409,'You cannot remove your own administrator access while signed in.');
+    try {
+      const existing=await db().from('admin_users').select('role').eq('user_id',userId).maybeSingle();
+      if(existing.error)throw existing.error;
+      if(!existing.data)return fail(res,404,'Administrator account not found.');
+      if(existing.data.role==='super_admin')return fail(res,403,'Super Admin access cannot be changed from this screen.');
+      const removed=await db().from('admin_users').delete().eq('user_id',userId).select('user_id').maybeSingle();
+      if(removed.error)throw removed.error;
+      res.json({removed:true,user_id:userId});
+    } catch(error){console.error('Administrator removal failed:',error.message);fail(res,503,'Could not remove administrator access.');}
+  });
 
   function safePresentationBackground(value) {
     const background=String(value||'').trim();
@@ -25,7 +67,8 @@ module.exports = function registerAdminRoutes(app, deps) {
   app.get('/api/admin/records', requireStorage, requireAdmin, async function (req,res) {
     try {
       const data = {};
-      const entries = await Promise.all(COLLECTIONS.map(async function (collection) {
+      const allowedCollections = COLLECTIONS.filter(function (collection) { return canAccessCollection(req.identity.admin.role,collection,'read'); });
+      const entries = await Promise.all(allowedCollections.map(async function (collection) {
         return [collection, await readCollection(collection)];
       }));
       entries.forEach(function (entry) { data[entry[0]] = entry[1]; });
@@ -37,6 +80,7 @@ module.exports = function registerAdminRoutes(app, deps) {
   });
   app.get('/api/admin/records/:collection', requireStorage, requireAdmin, async function (req,res) {
     if (!validCollection(req.params.collection)) return fail(res,404,'Unknown record collection.');
+    if (!canAccessCollection(req.identity.admin.role,req.params.collection,'read')) return fail(res,403,'Your administrator role cannot view this section.');
     try { res.json(await readCollection(req.params.collection)); }
     catch (error) { console.error('Collection read failed:',error.message); fail(res,503,'Could not load records.'); }
   });
@@ -44,6 +88,7 @@ module.exports = function registerAdminRoutes(app, deps) {
   app.put('/api/admin/records/:collection/:recordId', requireStorage, requireAdmin, async function (req,res) {
     const collection=req.params.collection, recordId=String(req.params.recordId||'');
     if(!validCollection(collection))return fail(res,404,'Unknown record collection.');
+    if(!canAccessCollection(req.identity.admin.role,collection,'write'))return fail(res,403,'Your administrator role cannot change this section.');
     if(!recordId||recordId.length>150)return fail(res,400,'Invalid record ID.');
     try{
       const record=normalizeRecord(req.body);
@@ -56,6 +101,7 @@ module.exports = function registerAdminRoutes(app, deps) {
   app.delete('/api/admin/records/:collection/:recordId', requireStorage, requireAdmin, async function (req,res) {
     const collection=req.params.collection, recordId=String(req.params.recordId||'');
     if(!validCollection(collection))return fail(res,404,'Unknown record collection.');
+    if(!canAccessCollection(req.identity.admin.role,collection,'write'))return fail(res,403,'Your administrator role cannot change this section.');
     if(!recordId||recordId.length>150)return fail(res,400,'Invalid record ID.');
     try{
       const removed=await db().from('app_records').delete().eq('collection',collection).eq('record_id',recordId).select('record_id').maybeSingle();
@@ -69,6 +115,7 @@ module.exports = function registerAdminRoutes(app, deps) {
   // records created by another administrator or a stale browser tab.
   app.put('/api/admin/records/:collection', requireStorage, requireAdmin, function (req,res) {
     if (!validCollection(req.params.collection)) return fail(res,404,'Unknown record collection.');
+    if (!canAccessCollection(req.identity.admin.role,req.params.collection,'write')) return fail(res,403,'Your administrator role cannot edit this section.');
     return fail(res,409,'Whole-collection saves are disabled. Refresh the admin page and save individual records.');
   });
 
@@ -97,7 +144,7 @@ module.exports = function registerAdminRoutes(app, deps) {
       callback(null,true);
     }
   });
-  app.post('/api/admin/uploads', requireStorage, requireAdmin, upload.single('file'), async function (req,res) {
+  app.post('/api/admin/uploads', requireStorage, requireAdmin, requireAdminPermission('uploads'), upload.single('file'), async function (req,res) {
     try {
       if (!req.file) return fail(res,400,'Choose a file to upload.');
       if (!hasValidFileSignature(req.file.buffer,req.file.mimetype)) {
@@ -189,10 +236,10 @@ function normalizedLiveKitUrl(){var raw=String(process.env.LIVEKIT_URL||'').trim
     if(!response.ok)throw new Error('LiveKit DeleteRoom returned HTTP '+response.status);
     return true;
   }
-  app.get('/api/admin/broadcast/config',requireStorage,requireAdmin,function(req,res){
+  app.get('/api/admin/broadcast/config',requireStorage,requireAdmin,requireAdminPermission('broadcast'),function(req,res){
     const configured=Boolean(process.env.LIVEKIT_URL&&process.env.LIVEKIT_API_KEY&&process.env.LIVEKIT_API_SECRET);let endpoint=null,urlValid=false,urlError=null;try{endpoint=normalizedLiveKitUrl();urlValid=true;}catch(e){urlError=e.message==='LIVEKIT_URL_INVALID'?'LIVEKIT_URL is not a valid URL.':null;}let host=null,protocol=null;if(endpoint){const u=new URL(endpoint);host=u.host;protocol=u.protocol;}res.json({provider:'LiveKit',configured:configured,urlValid:urlValid,host:host,protocol:protocol,error:urlError});
   });
-  app.post('/api/admin/broadcast/connection-test',requireStorage,requireAdmin,async function(req,res){
+  app.post('/api/admin/broadcast/connection-test',requireStorage,requireAdmin,requireAdminPermission('broadcast'),async function(req,res){
     try{
       const key=process.env.LIVEKIT_API_KEY||'',secret=process.env.LIVEKIT_API_SECRET||'';
       if(!key||!secret)throw new Error('LIVEKIT_NOT_CONFIGURED');
@@ -219,24 +266,24 @@ function normalizedLiveKitUrl(){var raw=String(process.env.LIVEKIT_URL||'').trim
       console.error('LiveKit connection-test failed:',e.message);fail(res,503,'Could not prepare the LiveKit signal test.');
     }
   });
-  app.get('/api/admin/broadcast/hymns',requireStorage,requireAdmin,async function(req,res){
+  app.get('/api/admin/broadcast/hymns',requireStorage,requireAdmin,requireAdminPermission('broadcast'),async function(req,res){
     try{const r=await db().from('worship_hymns').select('id,title,hymn_number,lyrics,created_at').order('created_at',{ascending:false}).limit(300);if(r.error)throw r.error;res.json({hymns:r.data||[]});}
     catch(e){console.error('Hymn library read failed:',e.message);fail(res,503,'Could not load the ICF hymnary.');}
   });
-  app.post('/api/admin/broadcast/hymns',requireStorage,requireAdmin,async function(req,res){
+  app.post('/api/admin/broadcast/hymns',requireStorage,requireAdmin,requireAdminPermission('broadcast'),async function(req,res){
     try{const b=req.body||{},title=String(b.title||'').trim(),lyrics=String(b.lyrics||'').trim();if(title.length<2||title.length>180||!lyrics||lyrics.length>12000)return fail(res,400,'Enter a hymn title and lyrics (up to 12,000 characters).');
       const r=await db().from('worship_hymns').insert({title:title,hymn_number:String(b.hymnNumber||'').slice(0,80),lyrics:lyrics,created_by:req.identity.user.id}).select('id,title,hymn_number,lyrics,created_at').single();if(r.error)throw r.error;res.status(201).json({hymn:r.data});}
     catch(e){console.error('Hymn save failed:',e.message);fail(res,503,'Could not save this hymn.');}
   });
-  app.delete('/api/admin/broadcast/hymns/:id',requireStorage,requireAdmin,async function(req,res){
+  app.delete('/api/admin/broadcast/hymns/:id',requireStorage,requireAdmin,requireAdminPermission('broadcast'),async function(req,res){
     try{const r=await db().from('worship_hymns').delete().eq('id',req.params.id).select('id').maybeSingle();if(r.error)throw r.error;if(!r.data)return fail(res,404,'Hymn not found.');res.json({deleted:true});}
     catch(e){console.error('Hymn delete failed:',e.message);fail(res,503,'Could not delete this hymn.');}
   });
-  app.get('/api/admin/broadcast/sessions',requireStorage,requireAdmin,async function(req,res){
+  app.get('/api/admin/broadcast/sessions',requireStorage,requireAdmin,requireAdminPermission('broadcast'),async function(req,res){
     try{const r=await db().from('broadcast_sessions').select('*').order('created_at',{ascending:false}).limit(50);if(r.error)throw r.error;res.json({sessions:r.data||[]});}
     catch(e){console.error('Broadcast history read failed:',e.message);fail(res,503,'Could not load broadcast history.');}
   });
-  app.post('/api/admin/broadcast/sessions',requireStorage,requireAdmin,async function(req,res){
+  app.post('/api/admin/broadcast/sessions',requireStorage,requireAdmin,requireAdminPermission('broadcast'),async function(req,res){
     try{
       const b=req.body||{},title=String(b.title||'').trim();if(title.length<3||title.length>180)return fail(res,400,'Enter a broadcast title between 3 and 180 characters.');
       const slug=crypto.randomBytes(9).toString('hex'),id=crypto.randomUUID();
@@ -250,7 +297,7 @@ function normalizedLiveKitUrl(){var raw=String(process.env.LIVEKIT_URL||'').trim
       res.status(201).json({session:saved.data,shareUrl:'/live.html?slug='+encodeURIComponent(slug)});
     }catch(e){console.error('Broadcast draft save failed:',e.message);fail(res,503,'Could not save broadcast setup.');}
   });
-  app.get('/api/admin/broadcast/monitor',requireStorage,requireAdmin,async function(req,res){
+  app.get('/api/admin/broadcast/monitor',requireStorage,requireAdmin,requireAdminPermission('broadcast'),async function(req,res){
     try{
       const slug=String(req.query.slug||'').trim();
       if(!slug)return fail(res,400,'Broadcast link is incomplete.');
@@ -261,7 +308,7 @@ function normalizedLiveKitUrl(){var raw=String(process.env.LIVEKIT_URL||'').trim
       res.json({live:r.data.status==='live',session:r.data});
     }catch(e){console.error('Private programme monitor status failed:',e.message);fail(res,503,'Could not load the private programme monitor.');}
   });
-  app.post('/api/admin/broadcast/monitor-token',requireStorage,requireAdmin,async function(req,res){
+  app.post('/api/admin/broadcast/monitor-token',requireStorage,requireAdmin,requireAdminPermission('broadcast'),async function(req,res){
     try{
       const slug=String((req.body||{}).slug||'').trim();
       if(!slug)return fail(res,400,'Broadcast link is incomplete.');
@@ -272,15 +319,15 @@ function normalizedLiveKitUrl(){var raw=String(process.env.LIVEKIT_URL||'').trim
       res.json(createBroadcastToken(r.data.room_name,'icf-monitor-'+req.identity.user.id+'-'+crypto.randomBytes(4).toString('hex'),false,true));
     }catch(e){if(e.message==='LIVEKIT_NOT_CONFIGURED')return fail(res,503,'Live broadcasting is not connected yet.');if(e.message==='LIVEKIT_URL_INVALID')return fail(res,503,'LiveKit URL is invalid.');console.error('Private programme monitor token failed:',e.message);fail(res,503,'Could not connect the private programme monitor.');}
   });
-  app.post('/api/admin/broadcast/sessions/:id/token',requireStorage,requireAdmin,async function(req,res){
+  app.post('/api/admin/broadcast/sessions/:id/token',requireStorage,requireAdmin,requireAdminPermission('broadcast'),async function(req,res){
     try{const r=await db().from('broadcast_sessions').select('room_name').eq('id',req.params.id).maybeSingle();if(r.error)throw r.error;if(!r.data)return fail(res,404,'Broadcast session not found.');res.json(createBroadcastToken(r.data.room_name,'icf-admin-'+req.identity.user.id,true));}
     catch(e){if(e.message==='LIVEKIT_NOT_CONFIGURED')return fail(res,503,'Live broadcasting is not connected yet. Configure LIVEKIT_URL, LIVEKIT_API_KEY and LIVEKIT_API_SECRET in Render.');if(e.message==='LIVEKIT_URL_INVALID')return fail(res,503,'LIVEKIT_URL is invalid. Set it to your LiveKit Cloud server URL, for example wss://your-project.livekit.cloud.');console.error('Broadcast token failed:',e.message);fail(res,503,'Could not prepare secure broadcast credentials.');}
   });
-  app.post('/api/admin/broadcast/sessions/:id/camera-token',requireStorage,requireAdmin,async function(req,res){
+  app.post('/api/admin/broadcast/sessions/:id/camera-token',requireStorage,requireAdmin,requireAdminPermission('broadcast'),async function(req,res){
     try{const r=await db().from('broadcast_sessions').select('room_name,status').eq('id',req.params.id).maybeSingle();if(r.error)throw r.error;if(!r.data)return fail(res,404,'Broadcast session not found.');if(!['preparing','live'].includes(r.data.status))return fail(res,409,'Start the broadcast before connecting a remote camera.');const cameraId=crypto.randomBytes(6).toString('hex');const requested=String((req.body||{}).cameraName||'').trim() .replace(/[<>]/g,' ').split(String.fromCharCode(10)).join(' ').split(String.fromCharCode(13)).join(' ').slice(0,48);const cameraName=requested||('Phone camera '+cameraId.slice(0,4).toUpperCase());const identity='icf-phone-'+cameraId;res.set('Cache-Control','no-store');res.json(Object.assign(createBroadcastToken(r.data.room_name,identity,true,false),{cameraId:cameraId,cameraName:cameraName,trackName:'icf-camera-'+cameraId+'::'+encodeURIComponent(cameraName)}));}
     catch(e){if(e.message==='LIVEKIT_NOT_CONFIGURED')return fail(res,503,'LiveKit is not configured.');if(e.message==='LIVEKIT_URL_INVALID')return fail(res,503,'LIVEKIT_URL must be a valid LiveKit WebSocket URL.');console.error('Remote camera token failed:',e.message);fail(res,503,'Could not connect the phone camera.');}
   });
-  app.get('/api/admin/broadcast/sessions/:id/phone-presentation',requireStorage,requireAdmin,async function(req,res){
+  app.get('/api/admin/broadcast/sessions/:id/phone-presentation',requireStorage,requireAdmin,requireAdminPermission('broadcast'),async function(req,res){
     try{
       const r=await db().from('broadcast_sessions').select('id,status,logo_url,logo_position,overlay_text,scripture_reference,scripture_text,presentation_config').eq('id',req.params.id).maybeSingle();
       if(r.error)throw r.error;
@@ -289,7 +336,7 @@ function normalizedLiveKitUrl(){var raw=String(process.env.LIVEKIT_URL||'').trim
       res.json({presentation:r.data});
     }catch(e){console.error('Phone presentation lookup failed:',e.message);fail(res,503,'Could not sync the camera presentation.');}
   });
-  app.post('/api/admin/broadcast/sessions/:id/start',requireStorage,requireAdmin,async function(req,res){
+  app.post('/api/admin/broadcast/sessions/:id/start',requireStorage,requireAdmin,requireAdminPermission('broadcast'),async function(req,res){
     try{
       if(!process.env.LIVEKIT_URL||!process.env.LIVEKIT_API_KEY||!process.env.LIVEKIT_API_SECRET)return fail(res,503,'LiveKit credentials are not configured.');
       const current=await db().from('broadcast_sessions').select('id').eq('id',req.params.id).maybeSingle();
@@ -320,7 +367,7 @@ function normalizedLiveKitUrl(){var raw=String(process.env.LIVEKIT_URL||'').trim
       fail(res,503,'Could not publish the broadcast status.');
     }
   });
-  app.patch('/api/admin/broadcast/sessions/:id/overlay',requireStorage,requireAdmin,async function(req,res){
+  app.patch('/api/admin/broadcast/sessions/:id/overlay',requireStorage,requireAdmin,requireAdminPermission('broadcast'),async function(req,res){
     try{
       const b=req.body||{},raw=b.presentationConfig||{},mode=['camera','overlay','slide','flyer','split','ticker'].includes(raw.mode)?raw.mode:'camera';
       const config={mode:mode,quality:['480p','720p','1080p'].includes(raw.quality)?raw.quality:'720p',orientation:raw.orientation==='portrait'?'portrait':'landscape',cameraLayout:['single','pip','split','grid'].includes(raw.cameraLayout)?raw.cameraLayout:'single',activeCamera:/^remote:[a-f0-9]{12}$/.test(String(raw.activeCamera||''))?raw.activeCamera:(raw.activeCamera==='camera2'?'camera2':'camera1'),background:safePresentationBackground(raw.background),
@@ -341,7 +388,7 @@ function normalizedLiveKitUrl(){var raw=String(process.env.LIVEKIT_URL||'').trim
       if(r.error)throw r.error;if(!r.data)return fail(res,404,'Broadcast session not found.');res.json({updated:true,presentationConfig:config});
     }catch(e){console.error('Broadcast presentation update failed:',e.message);fail(res,503,'Could not update the broadcast presentation.');}
   });
-  app.get('/api/admin/broadcast/recording-readiness',requireAdmin,async function(req,res){
+  app.get('/api/admin/broadcast/recording-readiness',requireAdmin,requireAdminPermission('broadcast'),async function(req,res){
     const b2=b2RecordingConfig();
     const storageConfigured=!!b2;
     const liveKitConfigured=!!(process.env.LIVEKIT_URL&&process.env.LIVEKIT_API_KEY&&process.env.LIVEKIT_API_SECRET);
@@ -360,7 +407,7 @@ function normalizedLiveKitUrl(){var raw=String(process.env.LIVEKIT_URL||'').trim
     res.set('Cache-Control','no-store');
     res.json({ready:storageConfigured&&storageReachable&&liveKitConfigured,storageConfigured:storageConfigured,storageReachable:storageReachable,storageError:storageError,liveKitConfigured:liveKitConfigured});
   });
-  app.get('/api/admin/broadcast/recordings',requireStorage,requireAdmin,async function(req,res){
+  app.get('/api/admin/broadcast/recordings',requireStorage,requireAdmin,requireAdminPermission('broadcast'),async function(req,res){
     try{
       const rows=await db().from('broadcast_recordings').select('id,broadcast_session_id,status,storage_path,mime_type,file_size_bytes,duration_seconds,error_message,started_at,ended_at').order('started_at',{ascending:false}).limit(50);
       if(rows.error)throw rows.error;
@@ -371,7 +418,7 @@ function normalizedLiveKitUrl(){var raw=String(process.env.LIVEKIT_URL||'').trim
       res.json({recordings:(rows.data||[]).map(function(x){return Object.assign({},x,{session:titles[x.broadcast_session_id]||{title:'ICF Service'}});})});
     }catch(e){console.error('Cloud archive listing failed:',e.message);fail(res,503,'Could not load the ICF cloud archive.');}
   });
-  app.get('/api/admin/broadcast/recordings/:recordingId/download',requireStorage,requireAdmin,async function(req,res){
+  app.get('/api/admin/broadcast/recordings/:recordingId/download',requireStorage,requireAdmin,requireAdminPermission('broadcast'),async function(req,res){
     try{
       const found=await db().from('broadcast_recordings').select('id,status,storage_bucket,storage_path,mime_type').eq('id',req.params.recordingId).maybeSingle();
       if(found.error)throw found.error;
@@ -391,7 +438,7 @@ function normalizedLiveKitUrl(){var raw=String(process.env.LIVEKIT_URL||'').trim
       res.json({url:url,filename:filename,expiresIn:3600});
     }catch(e){console.error('Cloud recording download failed:',e.message);if(!res.headersSent)fail(res,503,'Could not download this recording from private cloud storage.');}
   });
-  app.get('/api/admin/broadcast/sessions/:id/recordings',requireStorage,requireAdmin,async function(req,res){
+  app.get('/api/admin/broadcast/sessions/:id/recordings',requireStorage,requireAdmin,requireAdminPermission('broadcast'),async function(req,res){
     try{
       const r=await db().from('broadcast_recordings').select('id,status,storage_path,mime_type,file_size_bytes,duration_seconds,error_message,started_at,ended_at,created_at').eq('broadcast_session_id',req.params.id).order('started_at',{ascending:false}).limit(20);
       if(r.error)throw r.error;
@@ -399,7 +446,7 @@ function normalizedLiveKitUrl(){var raw=String(process.env.LIVEKIT_URL||'').trim
       res.json({recordings:r.data||[]});
     }catch(e){console.error('Cloud recording history failed:',e.message);fail(res,503,'Could not load cloud recording history.');}
   });
-  app.post('/api/admin/broadcast/sessions/:id/recording/start',requireStorage,requireAdmin,async function(req,res){
+  app.post('/api/admin/broadcast/sessions/:id/recording/start',requireStorage,requireAdmin,requireAdminPermission('broadcast'),async function(req,res){
     let row=null,startedEgressId=null;
     try{
       const b2=b2RecordingConfig();
@@ -443,7 +490,7 @@ function normalizedLiveKitUrl(){var raw=String(process.env.LIVEKIT_URL||'').trim
       fail(res,503,'Could not start cloud recording: '+String(e.message||'Unknown error').slice(0,220));
     }
   });
-  app.post('/api/admin/broadcast/sessions/:id/recording/stop',requireStorage,requireAdmin,async function(req,res){
+  app.post('/api/admin/broadcast/sessions/:id/recording/stop',requireStorage,requireAdmin,requireAdminPermission('broadcast'),async function(req,res){
     let recoveryRow=null;
     try{
       const requestedRecordingId=String((req.body||{}).recordingId||'').trim();
@@ -517,11 +564,11 @@ function normalizedLiveKitUrl(){var raw=String(process.env.LIVEKIT_URL||'').trim
       fail(res,503,terminalEgressFailure?'LiveKit reported a terminal recording failure. The failed attempt and reason have been saved in the archive.':'The MP4 is not verified yet. The recording remains available for a finalization retry; keep the service open and retry Stop & Save.');
     }
   });
-  app.patch('/api/admin/broadcast/sessions/:id/recording',requireStorage,requireAdmin,async function(req,res){
+  app.patch('/api/admin/broadcast/sessions/:id/recording',requireStorage,requireAdmin,requireAdminPermission('broadcast'),async function(req,res){
     try{const status=['local_recording','downloaded','failed','not_requested'].includes((req.body||{}).status)?req.body.status:'failed';const r=await db().from('broadcast_sessions').update({recording_status:status,updated_at:new Date().toISOString()}).eq('id',req.params.id).select('id').maybeSingle();if(r.error)throw r.error;if(!r.data)return fail(res,404,'Broadcast session not found.');res.json({updated:true,recordingStatus:status});}
     catch(e){console.error('Recording status update failed:',e.message);fail(res,503,'Could not update recording status.');}
   });
-  app.post('/api/admin/broadcast/sessions/:id/end',requireStorage,requireAdmin,async function(req,res){
+  app.post('/api/admin/broadcast/sessions/:id/end',requireStorage,requireAdmin,requireAdminPermission('broadcast'),async function(req,res){
     try{
       const existing=await db().from('broadcast_sessions').select('id,room_name,status,ended_at').eq('id',req.params.id).maybeSingle();
       if(existing.error)throw existing.error;

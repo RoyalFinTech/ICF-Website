@@ -1264,16 +1264,10 @@ function adminLogout(){
 
 /* ── Admin Portal ── */
 let adminSection='dashboard';
-function renderAdminPortal(){
-  const u=JSON.parse(_store.getItem('icf_admin_user')||'{}');
-  const el=document.getElementById('admin-user-name');if(el)el.textContent=u.name||'Admin';
-  renderAdminSection(adminSection);
-}
-function setAdminSection(s){
-  adminSection=s;
-  document.querySelectorAll('.sidebar-item').forEach(el=>el.classList.toggle('active',el.dataset.section===s));
-  renderAdminSection(s);
-}
+const ADMIN_SECTION_ACCESS={dashboard:['super_admin','senior_pastor','junior_pastor','media_admin','worship_admin'],members:['super_admin','senior_pastor','junior_pastor'],prayers:['super_admin','senior_pastor','junior_pastor'],baptisms:['super_admin','senior_pastor','junior_pastor'],events:['super_admin','senior_pastor','junior_pastor'],sermons:['super_admin','senior_pastor','media_admin'],announcements:['super_admin','senior_pastor','media_admin'],media:['super_admin','media_admin'],livestream:['super_admin','media_admin','worship_admin'],administrators:['super_admin'],messages:['super_admin'],nationality:['super_admin'],language:['super_admin'],'theme-slider':['super_admin'],newsletter:['super_admin'],analytics:['super_admin'],settings:['super_admin']};
+function adminCanOpenSection(section){const u=JSON.parse(_store.getItem('icf_admin_user')||'{}');return (ADMIN_SECTION_ACCESS[section]||[]).includes(String(u.role||''));}
+function renderAdminPortal(){const u=JSON.parse(_store.getItem('icf_admin_user')||'{}');const el=document.getElementById('admin-user-name');if(el)el.textContent=(u.name||'Admin')+' · '+String(u.role||'').replace(/_/g,' ');document.querySelectorAll('.sidebar-item[data-section]').forEach(function(item){item.hidden=!adminCanOpenSection(item.dataset.section);});if(!adminCanOpenSection(adminSection))adminSection='dashboard';renderAdminSection(adminSection);}
+function setAdminSection(s){if(!adminCanOpenSection(s)){toast('Access restricted','Your administrator role does not include this section.','error');return;}adminSection=s;document.querySelectorAll('.sidebar-item').forEach(el=>el.classList.toggle('active',el.dataset.section===s));renderAdminSection(s);}
 function renderAdminSection(s){
   const c=document.getElementById('admin-content');if(!c)return;
   switch(s){
@@ -1293,7 +1287,8 @@ function renderAdminSection(s){
     case 'nationality':c.innerHTML=adminNationalityHTML();break;
     case 'language':c.innerHTML=adminLanguageHTML();break;
     case 'settings':c.innerHTML=adminSettingsHTML();break;
-    default:c.innerHTML=adminSettingsHTMLFull();break;
+    case 'administrators':c.innerHTML=adminAdministratorsHTML();if(window.loadAdminAdministrators)window.loadAdminAdministrators();break;
+    default:c.innerHTML='<div class="empty-state"><h3>Section unavailable</h3><p>This section is not assigned to your administrator role.</p></div>';break;
   }
 }
 

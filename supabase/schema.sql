@@ -18,7 +18,7 @@ create index if not exists app_records_collection_created_idx on public.app_reco
 create table if not exists public.admin_users (
   user_id uuid primary key references auth.users(id) on delete cascade,
   display_name text not null default 'ICF Administrator',
-  role text not null default 'admin' check (role in ('admin','super_admin')),
+  role text not null default 'admin' check (role in ('admin','super_admin','senior_pastor','junior_pastor','media_admin','worship_admin')),
   created_at timestamptz not null default now()
 );
 

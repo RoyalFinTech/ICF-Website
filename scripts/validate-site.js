@@ -179,7 +179,11 @@ if (html.includes('id="icf-public-directory"') || !html.includes('id="page-churc
 if (!worshipStudioSource.includes("await req('/admin/broadcast/sessions/'+session.id+'/overlay','PATCH',{overlayText:saved.overlayText") || !worshipStudioSource.includes('Image uploaded and saved to this broadcast session')) throw new Error('Worship Studio image uploads must persist the uploaded URL to an existing broadcast session.');
 if (!appSource.includes('function saveMemberChurchRoles') || !appSource.includes('member.directoryVisible=Boolean')) throw new Error('Admin church-role assignment and public visibility controls are missing.');
 const serverAuthorizationSource = fs.readFileSync(path.join(ROOT, 'server.js'), 'utf8');
-if (!serverAuthorizationSource.includes("String(role.data.role || '').toLowerCase() !== 'super_admin'") || !serverAuthorizationSource.includes('does not have the required administrator permission')) throw new Error('Admin API must reject authenticated accounts without the explicit super_admin role.');
+const permissionSource = fs.readFileSync(path.join(ROOT, 'lib/admin-permissions.js'), 'utf8');
+if (!serverAuthorizationSource.includes('permissionsForRole(roleName)') || !serverAuthorizationSource.includes('requireAdminPermission') || !permissionSource.includes('super_admin: Object.freeze([\'*\'])')) throw new Error('Admin API must enforce the explicit role permission matrix with Super Admin as the only full-access role.');
+if (!permissionSource.includes('senior_pastor') || !permissionSource.includes('junior_pastor') || !permissionSource.includes('media_admin') || !permissionSource.includes('worship_admin')) throw new Error('Scoped administrator roles are missing.');
+if (!adminModulesSource.includes('window.assignIcfAdministrator') || !adminModulesSource.includes('/admin/administrators')) throw new Error('Super Admin administrator appointment interface is missing.');
+if (!appSource.includes('ADMIN_SECTION_ACCESS') || !appSource.includes('adminCanOpenSection')) throw new Error('Admin dashboard navigation must respect assigned roles.');
 const persistenceSafetySource = fs.readFileSync(path.join(ROOT, 'js/app.js'), 'utf8');
 const settingsSafetySource = fs.readFileSync(path.join(ROOT, 'js/admin-modules.js'), 'utf8');
 if (!persistenceSafetySource.includes("Bulk data clearing is disabled") || persistenceSafetySource.includes("['prayers','baptisms','events','members','seeded'].forEach(k=>DB.remove(k))")) throw new Error('Clear All Data must not delete cloud-backed church collections.');
