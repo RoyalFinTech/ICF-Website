@@ -57,15 +57,50 @@ module.exports = function registerPublicRoutes(app, deps) {
       // collection does not make the entire public homepage wait in series.
       const entries = await Promise.all(PUBLIC_COLLECTIONS.map(async function (collection) {
         let records = await readCollection(collection);
-        if (collection === 'sermons') records = records.filter(function (item) { return item.published !== false; });
-        if (collection === 'announcements') records = records.filter(function (item) { return !item.expiry || new Date(item.expiry) >= new Date(); });
-        if (collection === 'prayers') records = records.filter(function (item) { return item.publicShareConsent === true && (item.status === 'praying' || item.status === 'answered'); }).map(function (item) {
-          return { id:item.id, requesterName:'Anonymous',
-            category:item.category, request:item.request, status:item.status,
-            adminNote:item.status === 'answered' ? item.adminNote : '', anonymous:Boolean(item.anonymous), createdAt:item.createdAt };
+        // Public responses are explicit projections, never raw admin records.
+        function project(item, fields) {
+          const result = {};
+          fields.forEach(function (field) { if (item[field] !== undefined && item[field] !== null) result[field] = item[field]; });
+          return result;
+        }
+        if (collection === 'events') records = records.map(function (item) {
+          return project(item,['id','title','type','date','endDate','location','speaker','description']);
         });
-        if (collection === 'baptisms') records = records.filter(function (item) { return item.publicShareConsent === true && item.status === 'approved'; }).map(function (item) {
-          return { id:item.id, fullName:item.fullName, preferredDate:item.preferredDate, status:item.status, createdAt:item.createdAt };
+        if (collection === 'sermons') records = records.filter(function (item) { return item.published === true; }).map(function (item) {
+          return project(item,['id','category','title','preacher','date','description','videoUrl','audioUrl','pdfUrl','published']);
+        });
+        if (collection === 'media') records = records.map(function (item) {
+          return project(item,['id','url','alt','title','category','eventLabel']);
+        });
+        if (collection === 'announcements') records = records.filter(function (item) {
+          return !item.expiry || new Date(item.expiry) >= new Date();
+        }).map(function (item) {
+          return project(item,['id','priority','title','createdAt','expiry','content']);
+        });
+        if (collection === 'livestream') records = records.map(function (item) {
+          let youtubeUrl = '';
+          try {
+            const parsed = new URL(String(item.youtubeUrl || ''));
+            if (parsed.protocol === 'https:' && ['youtube.com','www.youtube.com','youtu.be','www.youtu.be'].indexOf(parsed.hostname) !== -1) youtubeUrl = parsed.toString();
+          } catch (_) {}
+          return { id:item.id, active:item.active === true, youtubeUrl:youtubeUrl,
+            title:String(item.title || '').slice(0,180), description:String(item.description || '').slice(0,1200) };
+        });
+        if (collection === 'siteSettings') records = records.map(function (item) {
+          const theme = item.icfThemeSlider && typeof item.icfThemeSlider === 'object' ? item.icfThemeSlider : {};
+          return { id:item.id, icfThemeSlider:project(theme,['enabled','heroEnabled','posterOnly','theme','month','verse','description','ticker','slide1','slide2','slide3']) };
+        });
+        if (collection === 'prayers') records = records.filter(function (item) {
+          return item.publicShareConsent === true && (item.status === 'praying' || item.status === 'answered');
+        }).map(function (item) {
+          return { id:item.id, requesterName:'Anonymous', category:item.category, request:item.request,
+            status:item.status, adminNote:item.status === 'answered' ? item.adminNote : '',
+            anonymous:Boolean(item.anonymous), createdAt:item.createdAt };
+        });
+        if (collection === 'baptisms') records = records.filter(function (item) {
+          return item.publicShareConsent === true && item.status === 'approved';
+        }).map(function (item) {
+          return project(item,['id','fullName','preferredDate','status','createdAt']);
         });
         return [collection, records];
       }));
