@@ -238,6 +238,29 @@
       throw error;
     });
   }
+
+  // Keep public content (including the published homepage poster/slider) fresh
+  // when a visitor returns to an already-open tab or leaves it open during a publish.
+  var publicRefreshBusy = false;
+  var publicRefreshLastAttempt = 0;
+  function refreshPublicDataIfNeeded() {
+    if (document.visibilityState === 'hidden' || publicRefreshBusy) return;
+    var now = Date.now();
+    if (now - publicRefreshLastAttempt < 20000) return;
+    publicRefreshLastAttempt = now;
+    publicRefreshBusy = true;
+    loadPublic().catch(function (error) {
+      console.warn('Background public content refresh failed:',error.message || error);
+    }).finally(function () { publicRefreshBusy = false; });
+  }
+  function installPublicDataRefresh() {
+    publicRefreshLastAttempt = Date.now();
+    window.addEventListener('focus',refreshPublicDataIfNeeded);
+    document.addEventListener('visibilitychange',function () {
+      if (document.visibilityState === 'visible') refreshPublicDataIfNeeded();
+    });
+    window.setInterval(refreshPublicDataIfNeeded,60000);
+  }
   function loadAdmin() {
     if (!getToken()) return Promise.resolve();
     return request('/admin/records').then(hydrate).catch(function (error) {
@@ -741,6 +764,7 @@ window.submitPrayerForm = function () {
             });
           });
     initialDataLoad.then(function () {
+      installPublicDataRefresh();
       if (window.location.hash === '#admin-portal' && getToken() && typeof navigate === 'function') navigate('admin-portal');
     });
     var panel = document.getElementById('admin-content');
