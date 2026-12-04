@@ -25,6 +25,9 @@ const adminRouteSource = fs.readFileSync(path.join(__dirname, '..', 'routes/admi
 if (!adminRouteSource.includes("callLiveKitEgress('ListEgress'") || !adminRouteSource.includes('HeadObjectCommand') || !adminRouteSource.includes("status:'completed'")) throw new Error('Cloud recording completion must be confirmed by LiveKit and verified in private storage.');
 if (adminRouteSource.includes("if(!file)throw new Error('LiveKit completed without reporting an MP4 file result.')")) throw new Error('Cloud recording must verify the Backblaze object even when LiveKit omits optional file metadata.');
 const serverSource = fs.readFileSync(path.join(__dirname, '..', 'server.js'), 'utf8');
+const auditEvents = ['broadcast.session.started','broadcast.session.ended','broadcast.recording.started','broadcast.recording.stopped','broadcast.overlay.updated','worship.hymn.created','worship.hymn.deleted'];
+if (!auditEvents.every(function (event) { return serverSource.includes(event); })) throw new Error('Broadcast, recording, overlay, and worship mutations must have distinct audit event types.');
+
 if (!serverSource.includes("app.use('/api/admin', function (req, res, next)") ||
     !serverSource.includes("app.get('/api/admin/audit', requireStorage, requireAdmin, requireAdminPermission('manage_admins')") ||
     !serverSource.includes("from('admin_audit_logs').insert") ||
