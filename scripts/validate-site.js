@@ -6,7 +6,7 @@ const ROOT = path.resolve(__dirname, '..');
 const html = buildHomepage();
 const checkedIn = fs.readFileSync(path.join(ROOT, 'index.html'), 'utf8');
 const royalFinTechLink = 'https://royalfintechwebsite.onrender.com/royal_fintech_website.html';
-if ((html.match(new RegExp(royalFinTechLink.replace(/[.*+?^${}()|[\\]\\]/g, '\\\\const checkedIn = fs.readFileSync(path.join(ROOT, 'index.html'), 'utf8');'), 'g')) || []).length !== 2) throw new Error('Expected clickable RoyalFinTech credits in the public footer and Admin Portal.');
+if ((html.split(royalFinTechLink).length - 1) !== 2) throw new Error('Expected clickable RoyalFinTech credits in the public footer and Admin Portal.');
 if (!html.includes('target="_blank" rel="noopener noreferrer"')) throw new Error('RoyalFinTech credit links must open safely in a new tab.');
 if (html !== checkedIn) throw new Error('index.html is stale. Run npm run build:site and commit the generated file.');
 const requiredPages = ['home','about','services','events','prayers','baptisms','contact','login','signup','admin-login','admin-portal','sermons','gallery','announcements','membership','workers','member-profile','church-directory','password-reset','email-confirmed'];
