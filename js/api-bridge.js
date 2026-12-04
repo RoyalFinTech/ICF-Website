@@ -181,11 +181,11 @@
     return Promise.resolve({ok:true});
   };
 
-  function refreshViews() {
+  function refreshViews(includeAdmin) {
     var activePage = document.querySelector('main .page.active');
     if (!activePage) return;
     if (activePage.id === 'page-admin-portal') {
-      if (typeof window.renderAdminPortal === 'function') {
+      if (includeAdmin && typeof window.renderAdminPortal === 'function') {
         try { window.renderAdminPortal(); }
         catch (error) { console.error('Could not refresh the admin portal:',error); }
       }
@@ -206,7 +206,7 @@
       catch (error) { console.error('Could not refresh ' + activePage.id + ':',error); }
     }
   }
-  function hydrate(data) {
+  function hydrate(data, refreshAdmin) {
     Object.keys(data || {}).forEach(function (key) {
       if (collections.indexOf(key) < 0) return;
       var value = data[key];
@@ -222,7 +222,7 @@
       if (Array.isArray(value)) persisted[key] = cloneRecords(value);
       else if (value && typeof value === 'object' && (key === 'siteSettings' || key === 'livestream')) persisted[key] = cloneRecords([Object.assign({id:'singleton'},value)]);
     });
-    refreshViews();
+    refreshViews(refreshAdmin === true);
   }
   function loadPublic() {
     return request('/public-data',null,4500).catch(function (firstError) {
@@ -230,7 +230,7 @@
       return new Promise(function (resolve) { window.setTimeout(resolve,400); })
         .then(function () { return request('/public-data',null,4500); });
     }).then(function (data) {
-      hydrate(data);
+      hydrate(data,false);
       window.dispatchEvent(new CustomEvent('icf:data-ready',{detail:{ok:true}}));
       return data;
     }).catch(function (error) {
@@ -263,7 +263,7 @@
   }
   function loadAdmin() {
     if (!getToken()) return Promise.resolve();
-    return request('/admin/records').then(hydrate).catch(function (error) {
+    return request('/admin/records').then(function (data) { hydrate(data,true); }).catch(function (error) {
       if (error.status === 401) { localStorage.removeItem(TOKEN); localStorage.removeItem(USER); }
       throw error;
     });
