@@ -104,7 +104,9 @@
       if ((collection === 'siteSettings' || collection === 'livestream') && next && typeof next === 'object') next = [Object.assign({id:'singleton'},next)];
       else next = [];
     }
-    next = next.filter(function (record) { return record && typeof record.id === 'string' && record.id; });
+    // Capture an immutable point-in-time snapshot before waiting in the queue.
+    // Callers may mutate their arrays/objects again while an earlier save is running.
+    next = cloneRecords(next).filter(function (record) { return record && typeof record.id === 'string' && record.id; });
     // Queue the entire read-diff-write cycle, not only the writes. This prevents
     // simultaneous first saves from taking competing baselines and losing updates.
     queues[collection] = (queues[collection] || Promise.resolve()).catch(function () {}).then(function () {
