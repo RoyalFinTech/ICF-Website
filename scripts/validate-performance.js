@@ -4,7 +4,7 @@ const path = require('node:path');
 const ROOT = path.resolve(__dirname, '..');
 const adminRoutes = fs.readFileSync(path.join(ROOT, 'routes/admin.js'), 'utf8');
 const apiBridge = fs.readFileSync(path.join(ROOT, 'js/api-bridge.js'), 'utf8');
-if (!/Promise\.all\(COLLECTIONS\.map/.test(adminRoutes)) throw new Error('Admin collections must load concurrently.');
+if (!/Promise\.all\((?:COLLECTIONS|allowedCollections)\.map/.test(adminRoutes)) throw new Error('Permitted admin collections must load concurrently.');
 if (/for\s*\(const collection of COLLECTIONS\)\s*data\[collection\]\s*=\s*await/.test(adminRoutes)) throw new Error('Sequential admin collection reads are still present.');
 if (!/document\.querySelector\('main \.page\.active'\)/.test(apiBridge)) throw new Error('Public data refresh must target the active page only.');
 if (!/var directAdminEntry = window\.location\.hash === '#admin-portal'/.test(apiBridge)) throw new Error('A direct admin deep link must bypass the public-feed wait.');
