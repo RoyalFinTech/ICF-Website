@@ -598,7 +598,7 @@ function renderGalleryFilters(media){
   const cats=['All',...Array.from(new Set(media.map(m=>m.category))).sort()];
   bar.innerHTML=cats.map(c=>{
     const active=c===galleryActiveFilter;
-    return '<button class="badge '+(active?'badge-gold':'badge-gray')+'" style="cursor:pointer;border:1px solid;padding:6px 13px;font-size:12px" onclick="setGalleryFilter('+JSON.stringify(c).replace(/"/g,'&quot;')+')">'+c+'</button>';
+    return '<button class="badge '+(active?'badge-gold':'badge-gray')+'" style="cursor:pointer;border:1px solid;padding:6px 13px;font-size:12px" onclick="setGalleryFilter('+escH(JSON.stringify(String(c||'')))+')">'+escH(String(c||''))+'</button>';
   }).join('');
 }
 function setGalleryFilter(c){galleryActiveFilter=c;renderGallery();}
