@@ -12,6 +12,7 @@ for (const asset of ['favicon.png','css/site.css','js/hero-slider.js','js/splash
   if (!fs.existsSync(path.join(ROOT, asset))) throw new Error('Missing homepage asset: ' + asset);
 }
 
+const apiBridgeSource = fs.readFileSync(path.join(ROOT, 'js/api-bridge.js'), 'utf8');
 const cameraClientSource = fs.readFileSync(path.join(ROOT, 'js/camera-join.js'), 'utf8');
 const worshipStudioSource = fs.readFileSync(path.join(ROOT, 'js/worship-studio.js'), 'utf8');
 const worshipViewerSource = fs.readFileSync(path.join(ROOT, 'js/worship-viewer.js'), 'utf8');
@@ -164,6 +165,11 @@ if (!viewerSource.includes("track.detach(video)") || !viewerSource.includes("vid
 if (!viewerSource.includes('function fitTextSize') || !viewerSource.includes('welcomeMode') || !viewerSource.includes('welcomeDuration')) throw new Error('Public viewer responsive text or welcome display settings are missing.');
 const liveHtml = fs.readFileSync(path.join(ROOT, 'live.html'), 'utf8');
 const publicRoutes = fs.readFileSync(path.join(ROOT, 'routes/public.js'), 'utf8');
+if (!apiBridgeSource.includes('function installPublicDataRefresh()') || !apiBridgeSource.includes("window.addEventListener('focus',refreshPublicDataIfNeeded)") || !apiBridgeSource.includes("document.addEventListener('visibilitychange'") || !apiBridgeSource.includes('window.setInterval(refreshPublicDataIfNeeded,60000)')) throw new Error('Public website must refresh published content when an already-open device regains focus, becomes visible, or remains open.');
+if (!apiBridgeSource.includes('function refreshViews(includeAdmin)') || !apiBridgeSource.includes('refreshViews(refreshAdmin === true)') || !apiBridgeSource.includes('hydrate(data,false)') || !apiBridgeSource.includes('hydrate(data,true)')) throw new Error('Background public refresh must not re-render and disrupt an administrator editing the admin dashboard.');
+const themeAppSource = fs.readFileSync(path.join(ROOT, 'js/app.js'), 'utf8');
+if (!publicRoutes.includes("project(theme,['enabled','heroEnabled','posterOnly','theme','month','verse','description','ticker','slide1','slide2','slide3'])") || !themeAppSource.includes('function icfApplyThemeSettings()') || !themeAppSource.includes('icfHeroStart();icfApplyThemeSettings();')) throw new Error('Published homepage theme and poster images must be returned by the public API and applied by the homepage renderer.');
+
 if (!publicRoutes.includes(".not('started_at','is',null)") || !publicRoutes.includes("r.data.status!=='live'||r.data.ended_at")) throw new Error('Public broadcast status must be based on the latest started service, including ended sessions.');
 if (!adminSource.includes("const previous=await db().from('broadcast_sessions')") || !adminSource.includes("Previous broadcast room cleanup failed")) throw new Error('Starting a new broadcast must close abandoned older live sessions.');
 
@@ -188,7 +194,6 @@ const persistenceSafetySource = fs.readFileSync(path.join(ROOT, 'js/app.js'), 'u
 const settingsSafetySource = fs.readFileSync(path.join(ROOT, 'js/admin-modules.js'), 'utf8');
 if (!persistenceSafetySource.includes("Bulk data clearing is disabled") || persistenceSafetySource.includes("['prayers','baptisms','events','members','seeded'].forEach(k=>DB.remove(k))")) throw new Error('Clear All Data must not delete cloud-backed church collections.');
 if (settingsSafetySource.includes('onclick="clearAllData()"') || !settingsSafetySource.includes('Reset All Data (Disabled)')) throw new Error('Admin Danger Zone must keep bulk clearing disabled and non-interactive.');
-const apiBridgeSource = fs.readFileSync(path.join(ROOT, 'js/api-bridge.js'), 'utf8');
 if (!apiBridgeSource.includes('return sync(key,next).then(function (saved) { return saved.ok===false ? saved : item; });') || !apiBridgeSource.includes("return {ok:false,error:error};")) throw new Error('DB.push must return one server-confirmed save result and surface public submission failures.');
 const adminMutationSource = fs.readFileSync(path.join(ROOT, 'js/admin-modules.js'), 'utf8');
 for (const signature of ['async function sendEmail()', 'async function saveLivestreamConfig()', 'async function startLivestream()', 'async function stopLivestream()', 'window.icfAddChurchRole=async function()', 'window.icfUpdateMemberRoles=async function(id,control)', 'window.icfSetMemberPublic=async function(id,visible)', 'window.icfMarkMemberEmailVerified=async function(id)']) {

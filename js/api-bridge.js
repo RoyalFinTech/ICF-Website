@@ -181,11 +181,11 @@
     return Promise.resolve({ok:true});
   };
 
-  function refreshViews() {
+  function refreshViews(includeAdmin) {
     var activePage = document.querySelector('main .page.active');
     if (!activePage) return;
     if (activePage.id === 'page-admin-portal') {
-      if (typeof window.renderAdminPortal === 'function') {
+      if (includeAdmin && typeof window.renderAdminPortal === 'function') {
         try { window.renderAdminPortal(); }
         catch (error) { console.error('Could not refresh the admin portal:',error); }
       }
@@ -206,7 +206,7 @@
       catch (error) { console.error('Could not refresh ' + activePage.id + ':',error); }
     }
   }
-  function hydrate(data) {
+  function hydrate(data, refreshAdmin) {
     Object.keys(data || {}).forEach(function (key) {
       if (collections.indexOf(key) < 0) return;
       var value = data[key];
@@ -222,7 +222,7 @@
       if (Array.isArray(value)) persisted[key] = cloneRecords(value);
       else if (value && typeof value === 'object' && (key === 'siteSettings' || key === 'livestream')) persisted[key] = cloneRecords([Object.assign({id:'singleton'},value)]);
     });
-    refreshViews();
+    refreshViews(refreshAdmin === true);
   }
   function loadPublic() {
     return request('/public-data',null,4500).catch(function (firstError) {
@@ -230,7 +230,7 @@
       return new Promise(function (resolve) { window.setTimeout(resolve,400); })
         .then(function () { return request('/public-data',null,4500); });
     }).then(function (data) {
-      hydrate(data);
+      hydrate(data,false);
       window.dispatchEvent(new CustomEvent('icf:data-ready',{detail:{ok:true}}));
       return data;
     }).catch(function (error) {
@@ -238,9 +238,32 @@
       throw error;
     });
   }
+
+  // Keep public content (including the published homepage poster/slider) fresh
+  // when a visitor returns to an already-open tab or leaves it open during a publish.
+  var publicRefreshBusy = false;
+  var publicRefreshLastAttempt = 0;
+  function refreshPublicDataIfNeeded() {
+    if (document.visibilityState === 'hidden' || publicRefreshBusy) return;
+    var now = Date.now();
+    if (now - publicRefreshLastAttempt < 20000) return;
+    publicRefreshLastAttempt = now;
+    publicRefreshBusy = true;
+    loadPublic().catch(function (error) {
+      console.warn('Background public content refresh failed:',error.message || error);
+    }).finally(function () { publicRefreshBusy = false; });
+  }
+  function installPublicDataRefresh() {
+    publicRefreshLastAttempt = Date.now();
+    window.addEventListener('focus',refreshPublicDataIfNeeded);
+    document.addEventListener('visibilitychange',function () {
+      if (document.visibilityState === 'visible') refreshPublicDataIfNeeded();
+    });
+    window.setInterval(refreshPublicDataIfNeeded,60000);
+  }
   function loadAdmin() {
     if (!getToken()) return Promise.resolve();
-    return request('/admin/records').then(hydrate).catch(function (error) {
+    return request('/admin/records').then(function (data) { hydrate(data,true); }).catch(function (error) {
       if (error.status === 401) { localStorage.removeItem(TOKEN); localStorage.removeItem(USER); }
       throw error;
     });
@@ -741,6 +764,7 @@ window.submitPrayerForm = function () {
             });
           });
     initialDataLoad.then(function () {
+      installPublicDataRefresh();
       if (window.location.hash === '#admin-portal' && getToken() && typeof navigate === 'function') navigate('admin-portal');
     });
     var panel = document.getElementById('admin-content');
