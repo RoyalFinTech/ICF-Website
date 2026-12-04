@@ -172,6 +172,9 @@ if (!signupPageSource.includes('id="nationality-toggle"') || !signupPageSource.i
 const memberDirectorySource = fs.readFileSync(path.join(ROOT, 'js/member-directory.js'), 'utf8');
 const appSource = fs.readFileSync(path.join(ROOT, 'js/app.js'), 'utf8');
 if (!publicRoutes.includes("app.get('/api/public-directory'") || !memberDirectorySource.includes('renderPublicDirectory') || !html.includes('id="page-church-directory"') || !html.includes("navigate('church-directory')")) throw new Error('Public leadership directory route or renderer is missing.');
+if (!publicRoutes.includes("readCollection('churchRoles')") || !publicRoutes.includes('activeRoles.get(String(role.id||\'\'))') || !publicRoutes.includes("m.publicProfileConsent===true&&m.directoryVisible===true")) throw new Error('Public directory must filter to approved opt-in members and currently active approved church roles.');
+if (html.includes('id="icf-public-directory"') || !html.includes('id="page-church-directory"') || !html.includes("navigate('church-directory')")) throw new Error('Public directory must be a standalone hamburger-menu page, not a homepage section.');
+if (!worshipStudioSource.includes("await req('/admin/broadcast/sessions/'+session.id+'/overlay','PATCH',{overlayText:saved.overlayText") || !worshipStudioSource.includes('Image uploaded and saved to this broadcast session')) throw new Error('Worship Studio image uploads must persist the uploaded URL to an existing broadcast session.');
 if (!appSource.includes('function saveMemberChurchRoles') || !appSource.includes('member.directoryVisible=Boolean')) throw new Error('Admin church-role assignment and public visibility controls are missing.');
 
 if (!publicRoutes.includes('/api/public/bible/kjv/:book')) throw new Error('Complete KJV Bible endpoint is missing.');
