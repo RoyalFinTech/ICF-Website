@@ -13,11 +13,21 @@ module.exports = function registerPublicRoutes(app, deps) {
     if (checked.error || !checked.data || !checked.data.user) return { error:'Your member session has expired. Please sign in again.', status:401 };
     const result = await db().from('app_records').select('record_id,data').eq('collection','members').contains('data',{authUserId:checked.data.user.id}).maybeSingle();
     if (result.error) throw result.error;
-    const member = result.data && result.data.data;
+    let member = result.data && result.data.data;
     if (!member) return { error:'No membership profile is linked to this account.', status:404 };
     if (member.status==='pending') return { error:'Your membership is awaiting approval.', status:403 };
     if (member.status==='suspended') return { error:'Your membership is suspended. Contact the church office.', status:403 };
     if (member.status!=='approved') return { error:'Your membership is not yet approved.', status:403 };
+    if (String(process.env.ICF_EMAIL_VERIFICATION_REQUIRED || '').toLowerCase() === 'true') {
+      if (!checked.data.user.email_confirmed_at) return { error:'Please verify your email address before accessing your member profile.', status:403 };
+      if (member.emailVerified !== true || member.emailVerificationStatus !== 'verified') {
+        member = Object.assign({},member,{emailVerified:true,emailVerificationStatus:'verified'});
+        const saved = await db().from('app_records').upsert({
+          collection:'members',record_id:member.id,data:member,updated_at:new Date().toISOString()
+        },{onConflict:'collection,record_id'});
+        if (saved.error) throw saved.error;
+      }
+    }
     return { user:checked.data.user, member:member };
   }
   async function saveMember(member) {

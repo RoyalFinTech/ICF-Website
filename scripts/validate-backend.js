@@ -54,9 +54,13 @@ const signupAuthSource = fs.readFileSync(path.join(__dirname, '..', 'routes/auth
 if (!signupAuthSource.includes("countryData.getCountry(nationalityCode)") || !signupAuthSource.includes("nationality:country.name")) throw new Error('Server-side nationality validation and canonical persistence are missing.');
 if (!signupAuthSource.includes("member.status !== 'approved'")) throw new Error('Member login is missing the approval gate.');
 if (!signupAuthSource.includes('emailFeatureConfiguration().verificationRequired && member.emailVerified !== true')) throw new Error('Future email verification must block approved members until their email is verified.');
+if (!signupAuthSource.includes("emailFeatures.verificationRequired && member.emailVerified!==true")) throw new Error('Member refresh must enforce the same email verification requirement as login.');
+if (!signupAuthSource.includes("emailFeatures.verificationRequired && member.emailVerificationStatus==='pending' && refreshed.data.user.email_confirmed_at")) throw new Error('Member refresh must persist confirmed email status before issuing a renewed session.');
+if (!signupAuthSource.includes("emailVerificationStatus:member.emailVerificationStatus||'unknown'")) throw new Error('Member refresh response must return the current email verification state.');
 const publicAuthSource = fs.readFileSync(path.join(__dirname, '..', 'routes/public.js'), 'utf8');
 const adminBroadcastSource = fs.readFileSync(path.join(__dirname, '..', 'routes/admin.js'), 'utf8');
 if (!publicAuthSource.includes("Membership status, roles, approval and Auth identity are admin-controlled.")) throw new Error('Member self-service profile must not be able to change approval or church roles.');
+if (!publicAuthSource.includes("process.env.ICF_EMAIL_VERIFICATION_REQUIRED") || !publicAuthSource.includes("checked.data.user.email_confirmed_at")) throw new Error('Existing member access tokens must not bypass the configured email verification requirement.');
 if (!publicAuthSource.includes("m.status==='approved'&&m.publicProfileConsent===true&&m.directoryVisible===true")) throw new Error('Public leadership directory must require approval, profile consent, and admin visibility.');
 if (!publicAuthSource.includes('item.publicShareConsent === true') || !serverSource.includes('publicShareConsent:source.publicShareConsent === true')) throw new Error('Prayer and baptism details must require explicit publication consent.');
 if (!publicAuthSource.includes('item.published === true') || !publicAuthSource.includes("project(item,['id','category','title','preacher','date','description','videoUrl','audioUrl','pdfUrl','published'])")) throw new Error('Only explicitly published sermons and their public fields may be returned.');
