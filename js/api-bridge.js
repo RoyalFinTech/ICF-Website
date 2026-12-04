@@ -157,10 +157,22 @@
     return Promise.resolve({ok:true});
   };
   DB.push = function (key,item) {
-    var result = originalPush(key,item);
-    if (getToken() && collections.indexOf(key) !== -1) return sync(key,originalGet(key,[])).then(function (saved) { return saved.ok===false ? saved : result; });
-    if (!getToken() && ['prayers','baptisms','contactMessages'].indexOf(key) !== -1) return request('/public/' + encodeURIComponent(key),{method:'POST',body:item}).catch(notifyError);
-    return Promise.resolve(result);
+    if (getToken() && collections.indexOf(key) !== -1) {
+      var next = originalGet(key,[]).slice();
+      next.unshift(item);
+      originalSet(key,next);
+      return sync(key,next).then(function (saved) { return saved.ok===false ? saved : item; });
+    }
+    if (!getToken() && ['prayers','baptisms','contactMessages'].indexOf(key) !== -1) {
+      return request('/public/' + encodeURIComponent(key),{method:'POST',body:item}).catch(function (error) {
+        notifyError(error);
+        return {ok:false,error:error};
+      });
+    }
+    var local = originalGet(key,[]).slice();
+    local.unshift(item);
+    originalSet(key,local);
+    return Promise.resolve(item);
   };
   DB.remove = function (key) {
     var existing=originalGet(key,[]);
