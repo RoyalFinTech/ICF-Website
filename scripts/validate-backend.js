@@ -54,6 +54,9 @@ const signupAuthSource = fs.readFileSync(path.join(__dirname, '..', 'routes/auth
 if (!signupAuthSource.includes("countryData.getCountry(nationalityCode)") || !signupAuthSource.includes("nationality:country.name")) throw new Error('Server-side nationality validation and canonical persistence are missing.');
 if (!signupAuthSource.includes("member.status !== 'approved'")) throw new Error('Member login is missing the approval gate.');
 if (!signupAuthSource.includes('emailFeatureConfiguration().verificationRequired && member.emailVerified !== true')) throw new Error('Future email verification must block approved members until their email is verified.');
+if (!signupAuthSource.includes("emailFeatures.verificationRequired && member.emailVerified!==true")) throw new Error('Member refresh must enforce the same email verification requirement as login.');
+if (!signupAuthSource.includes("emailFeatures.verificationRequired && member.emailVerificationStatus==='pending' && refreshed.data.user.email_confirmed_at")) throw new Error('Member refresh must persist confirmed email status before issuing a renewed session.');
+if (!signupAuthSource.includes("emailVerificationStatus:member.emailVerificationStatus||'unknown'")) throw new Error('Member refresh response must return the current email verification state.');
 const publicAuthSource = fs.readFileSync(path.join(__dirname, '..', 'routes/public.js'), 'utf8');
 const adminBroadcastSource = fs.readFileSync(path.join(__dirname, '..', 'routes/admin.js'), 'utf8');
 if (!publicAuthSource.includes("Membership status, roles, approval and Auth identity are admin-controlled.")) throw new Error('Member self-service profile must not be able to change approval or church roles.');
