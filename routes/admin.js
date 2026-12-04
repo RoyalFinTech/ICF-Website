@@ -65,17 +65,13 @@ module.exports = function registerAdminRoutes(app, deps) {
     }catch(error){console.error('Record delete failed:',error.message);fail(res,503,'Could not delete this record. Please retry.');}
   });
 
-  app.put('/api/admin/records/:collection', requireStorage, requireAdmin, async function (req,res) {
-    const collection = req.params.collection;
-    if (!validCollection(collection)) return fail(res,404,'Unknown record collection.');
-    try { const saved = await replaceCollection(collection,req.body); res.json({ saved:saved.length }); }
-    catch (error) {
-      if (/array|Too many records|JSON object/.test(error.message || '')) return fail(res,400,error.message);
-      console.error('Collection save failed:',error.message);
-      fail(res,503,'Could not save records. Please retry.');
-    }
+  // Whole-collection replacement is intentionally disabled. It can erase
+  // records created by another administrator or a stale browser tab.
+  app.put('/api/admin/records/:collection', requireStorage, requireAdmin, function (req,res) {
+    if (!validCollection(req.params.collection)) return fail(res,404,'Unknown record collection.');
+    return fail(res,409,'Whole-collection saves are disabled. Refresh the admin page and save individual records.');
   });
-  
+
   function hasValidFileSignature(buffer,mime) {
     if (!Buffer.isBuffer(buffer)) return false;
     const starts = function (bytes) { return buffer.length >= bytes.length && bytes.every(function (byte,index) { return buffer[index] === byte; }); };
