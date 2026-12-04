@@ -249,7 +249,7 @@ function loadEmailTemplate(tpl){
   const s=document.getElementById('em-subject');if(s)s.value=t.subject;
   const b=document.getElementById('em-body');if(b)b.value=t.body;
 }
-function sendEmail(){
+async function sendEmail(){
   const subject=(document.getElementById('em-subject')||{value:''}).value.trim();
   const body=(document.getElementById('em-body')||{value:''}).value.trim();
   const recip=(document.getElementById('em-recipients')||{value:'all'}).value;
@@ -259,7 +259,8 @@ function sendEmail(){
   const count=recip==='test'?1:members.filter(m=>m.email&&(recip==='all'||m.status==='approved')).length;
   const history=DB.get('emailHistory',[]);
   history.unshift({id:uid(),subject,body,recipients:recip,count,status:'draft',savedAt:new Date().toISOString()});
-  DB.set('emailHistory',history);
+  const result=await DB.set('emailHistory',history);
+  if(result&&result.ok===false)return;
   renderAdminSection('newsletter');
   toast('Email draft saved','No email was sent. Connect an approved email delivery provider before sending messages to members.','info');
 }
@@ -314,26 +315,30 @@ function legacyAdminLivestreamHTML(){
   '</div>';
 }
 function escH(s){return String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;')}
-function saveLivestreamConfig(){
+async function saveLivestreamConfig(){
   const ls=DB.get('livestream',{});
   ls.title=(document.getElementById('ls-title')||{value:''}).value.trim();
   ls.youtubeUrl=(document.getElementById('ls-youtube')||{value:''}).value.trim();
   ls.facebookUrl=(document.getElementById('ls-facebook')||{value:''}).value.trim();
   ls.description=(document.getElementById('ls-desc')||{value:''}).value.trim();
   ls.scheduledAt=(document.getElementById('ls-schedule')||{value:''}).value;
-  DB.set('livestream',ls);
+  const result=await DB.set('livestream',ls);
+  if(result&&result.ok===false)return false;
   toast('Stream configuration saved','','success');
+  return true;
 }
-function startLivestream(){
-  saveLivestreamConfig();
+async function startLivestream(){
+  const saved=await saveLivestreamConfig();
+  if(saved===false)return;
   const ls=DB.get('livestream',{});
   if(!ls.title){toast('Please enter a stream title','','error');return}
   ls.active=true;ls.startedAt=new Date().toISOString();
-  DB.set('livestream',ls);
+  const result=await DB.set('livestream',ls);
+  if(result&&result.ok===false)return;
   renderAdminSection('livestream');
   toast('Stream is now LIVE 🔴','It is visible on the website homepage.','success');
 }
-function stopLivestream(){
+async function stopLivestream(){
   const ls=DB.get('livestream',{});
   ls.active=false;ls.startedAt='';
   DB.set('livestream',ls);
@@ -832,10 +837,10 @@ window.adminMembersHTML=function(){
  '<div class="card" style="margin-bottom:16px"><div class="card-header"><strong>Manage church roles and teams</strong></div><div class="card-body"><div class="form-row"><div class="form-group"><label class="form-label">New role / team</label><input class="form-input" id="icf-new-role" placeholder="e.g. Assistant Choir Director"/></div><div class="form-group"><label class="form-label">Category</label><select class="form-select" id="icf-new-role-type"><option value="office">Church office / leadership</option><option value="ministry">Ministry / service team</option></select></div></div><button class="btn btn-primary btn-sm" onclick="icfAddChurchRole()">＋ Add role or team</button><div style="margin-top:12px">'+roleRows+'</div></div></div>'+
  '<div class="table-wrap"><table id="members-table"><thead><tr><th>Member</th><th>Phone</th><th>Address</th><th>Church roles / visibility</th><th>Membership approval</th></tr></thead><tbody>'+rows+(members.length?'':'<tr><td colspan="5">No member applications yet.</td></tr>')+'</tbody></table></div></div>';
 };
-function icfSaveRoleCatalog(items){var records=DB.get('churchRoles',[]),record=records[0]||{id:'default-ministry-roles'};record.items=items;DB.set('churchRoles',[record]);renderAdminSection('members');}
-window.icfAddChurchRole=function(){var input=document.getElementById('icf-new-role'),type=document.getElementById('icf-new-role-type'),name=(input&&input.value||'').trim();if(name.length<2){toast('Enter a role or team name','','error');return;}var items=(DB.get('churchRoles',[])[0]||{}).items||[];if(items.some(function(x){return x.name.toLowerCase()===name.toLowerCase();})){toast('Role already exists','','info');return;}items.push({id:'role-'+uid(),name:name.slice(0,100),type:type&&type.value==='office'?'office':'ministry',active:true});icfSaveRoleCatalog(items);toast('Church role added','','success');};
-window.icfToggleChurchRole=function(id){var items=(DB.get('churchRoles',[])[0]||{}).items||[];items.forEach(function(x){if(x.id===id)x.active=x.active===false;});icfSaveRoleCatalog(items);};
-window.icfDeleteChurchRole=function(id){if(!confirm('Remove this role from the available catalogue? Existing assignments remain until edited.'))return;var items=(DB.get('churchRoles',[])[0]||{}).items||[];icfSaveRoleCatalog(items.filter(function(x){return x.id!==id;}));};
-window.icfUpdateMemberRoles=function(id,control){var wrap=control.closest('[data-member-roles]');if(!wrap)return;var ids=Array.from(wrap.querySelectorAll('input:checked')).map(function(x){return x.value;}),catalog=(DB.get('churchRoles',[])[0]||{}).items||[],roles=catalog.filter(function(x){return ids.indexOf(x.id)!==-1;}).map(function(x){return {id:x.id,name:x.name,type:x.type};}),members=DB.get('members',[]),member=members.find(function(x){return x.id===id;});if(member){member.roles=roles;DB.set('members',members);toast('Member roles updated','','success');}};
-window.icfSetMemberPublic=function(id,visible){var members=DB.get('members',[]),member=members.find(function(x){return x.id===id;});if(member){member.directoryVisible=!!visible;DB.set('members',members);toast('Directory visibility updated','','success');}};
-window.icfMarkMemberEmailVerified=function(id){var members=DB.get('members',[]),member=members.find(function(x){return String(x.id)===String(id);});if(!member){toast('Member not found','','error');return;}if(member.emailVerified===true){toast('Email already verified','','info');return;}var method=prompt('How did you independently confirm that this member controls '+(member.email||'this email address')+'? Enter EMAIL_REPLY or SECURE_EXTERNAL_CHECK.');method=String(method||'').trim().toUpperCase();if(['EMAIL_REPLY','SECURE_EXTERNAL_CHECK'].indexOf(method)<0){toast('Verification not recorded','Choose an approved verification method.','warning');return;}var note=prompt('Record a short note describing the verification evidence (at least 8 characters).');note=String(note||'').trim();if(note.length<8){toast('Verification not recorded','A short evidence note is required.','warning');return;}if(!confirm('Record this email address as verified? Only continue after confirming the member controls the address.'))return;member.emailVerified=true;member.emailVerificationStatus='verified_manual';member.emailVerificationMethod=method;member.emailVerificationNote=note.slice(0,300);member.emailVerifiedAt=new Date().toISOString();DB.set('members',members);renderAdminSection('members');toast('Email verification recorded','The admin attestation has been saved.','success');};
+async function icfSaveRoleCatalog(items){var records=DB.get('churchRoles',[]),record=records[0]||{id:'default-ministry-roles'};record.items=items;var result=await DB.set('churchRoles',[record]);if(result&&result.ok===false)return false;renderAdminSection('members');return true;}
+window.icfAddChurchRole=async function(){var input=document.getElementById('icf-new-role'),type=document.getElementById('icf-new-role-type'),name=(input&&input.value||'').trim();if(name.length<2){toast('Enter a role or team name','','error');return;}var items=(DB.get('churchRoles',[])[0]||{}).items||[];if(items.some(function(x){return x.name.toLowerCase()===name.toLowerCase();})){toast('Role already exists','','info');return;}items.push({id:'role-'+uid(),name:name.slice(0,100),type:type&&type.value==='office'?'office':'ministry',active:true});if(await icfSaveRoleCatalog(items))toast('Church role added','','success');};
+window.icfToggleChurchRole=async function(id){var items=(DB.get('churchRoles',[])[0]||{}).items||[];items.forEach(function(x){if(x.id===id)x.active=x.active===false;});await icfSaveRoleCatalog(items);};
+window.icfDeleteChurchRole=async function(id){if(!confirm('Remove this role from the available catalogue? Existing assignments remain until edited.'))return;var items=(DB.get('churchRoles',[])[0]||{}).items||[];await icfSaveRoleCatalog(items.filter(function(x){return x.id!==id;}));};
+window.icfUpdateMemberRoles=async function(id,control){var wrap=control.closest('[data-member-roles]');if(!wrap)return;var ids=Array.from(wrap.querySelectorAll('input:checked')).map(function(x){return x.value;}),catalog=(DB.get('churchRoles',[])[0]||{}).items||[],roles=catalog.filter(function(x){return ids.indexOf(x.id)!==-1;}).map(function(x){return {id:x.id,name:x.name,type:x.type};}),members=DB.get('members',[]),member=members.find(function(x){return x.id===id;});if(member){member.roles=roles;var result=await DB.set('members',members);if(result&&result.ok===false)return;toast('Member roles updated','','success');}};
+window.icfSetMemberPublic=async function(id,visible){var members=DB.get('members',[]),member=members.find(function(x){return x.id===id;});if(member){member.directoryVisible=!!visible;var result=await DB.set('members',members);if(result&&result.ok===false)return;toast('Directory visibility updated','','success');}};
+window.icfMarkMemberEmailVerified=async function(id){var members=DB.get('members',[]),member=members.find(function(x){return String(x.id)===String(id);});if(!member){toast('Member not found','','error');return;}if(member.emailVerified===true){toast('Email already verified','','info');return;}var method=prompt('How did you independently confirm that this member controls '+(member.email||'this email address')+'? Enter EMAIL_REPLY or SECURE_EXTERNAL_CHECK.');method=String(method||'').trim().toUpperCase();if(['EMAIL_REPLY','SECURE_EXTERNAL_CHECK'].indexOf(method)<0){toast('Verification not recorded','Choose an approved verification method.','warning');return;}var note=prompt('Record a short note describing the verification evidence (at least 8 characters).');note=String(note||'').trim();if(note.length<8){toast('Verification not recorded','A short evidence note is required.','warning');return;}if(!confirm('Record this email address as verified? Only continue after confirming the member controls the address.'))return;member.emailVerified=true;member.emailVerificationStatus='verified_manual';member.emailVerificationMethod=method;member.emailVerificationNote=note.slice(0,300);member.emailVerifiedAt=new Date().toISOString();var result=await DB.set('members',members);if(result&&result.ok===false)return;renderAdminSection('members');toast('Email verification recorded','The admin attestation has been saved.','success');};
