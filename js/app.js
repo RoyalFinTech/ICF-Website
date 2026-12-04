@@ -1359,18 +1359,19 @@ function adminMembersHTML(){
     '<tbody>'+rows+(members.length?'':'<tr><td colspan="9" style="text-align:center;padding:28px;color:var(--text-dim)">No members yet</td></tr>')+'</tbody>'+
     '</table></div></div>';
 }
-function saveMemberChurchRoles(id){
-  const members=DB.get('members',[]),member=members.find(m=>String(m.id)===String(id));
-  if(!member){toast('Member not found','','error');return;}
-  const field=document.getElementById('member-roles-'+id),typeField=document.getElementById('member-role-type-'+id),visibleField=document.getElementById('member-directory-'+id);
-  const names=String(field&&field.value||'').split(',').map(x=>x.trim()).filter(Boolean).slice(0,12);
-  if(names.some(x=>x.length>100)){toast('Role name is too long','Keep each role under 100 characters.','error');return;}
-  member.roles=names.map((name,index)=>({id:'role-'+index+'-'+name.toLowerCase().replace(/[^a-z0-9]+/g,'-'),name:name,type:typeField&&typeField.value==='office'?'office':'ministry'}));
-  member.directoryVisible=Boolean(visibleField&&visibleField.checked&&member.publicProfileConsent===true);
-  DB.set('members',members);
-  toast('Church roles saved',member.directoryVisible?'Roles saved and member listed publicly.':'Roles saved. Public listing remains off unless consent and visibility are both enabled.','success');
-  renderAdminSection('members');
-}
+async function saveMemberChurchRoles(id){
+   const members=DB.get('members',[]),member=members.find(m=>String(m.id)===String(id));
+   if(!member){toast('Member not found','','error');return;}
+   const field=document.getElementById('member-roles-'+id),typeField=document.getElementById('member-role-type-'+id),visibleField=document.getElementById('member-directory-'+id);
+   const names=String(field&&field.value||'').split(',').map(x=>x.trim()).filter(Boolean).slice(0,12);
+   if(names.some(x=>x.length>100)){toast('Role name is too long','Keep each role under 100 characters.','error');return;}
+   member.roles=names.map((name,index)=>({id:'role-'+index+'-'+name.toLowerCase().replace(/[^a-z0-9]+/g,'-'),name:name,type:typeField&&typeField.value==='office'?'office':'ministry'}));
+   member.directoryVisible=Boolean(visibleField&&visibleField.checked&&member.publicProfileConsent===true);
+   const result=await DB.set('members',members);
+   if(result&&result.ok===false)return;
+   toast('Church roles saved',member.directoryVisible?'Roles saved and member listed publicly.':'Roles saved. Public listing remains off unless consent and visibility are both enabled.','success');
+   renderAdminSection('members');
+ }
 
 function adminPrayersHTML(){
   const prayers=DB.get('prayers',[]);
@@ -1445,9 +1446,9 @@ function adminSettingsHTML(){
 function adminCSHTML(s){return adminSettingsHTMLFull();}
 
 /* ── Admin Actions ── */
-function updatePrayerStatus(id,s){const a=DB.get('prayers',[]),i=a.find(p=>p.id===id);if(i){i.status=s;DB.set('prayers',a);toast('Status updated','','success')}}
-function updateBaptismStatus(id,s){const a=DB.get('baptisms',[]),i=a.find(b=>b.id===id);if(i){i.status=s;DB.set('baptisms',a);toast('Status updated','','success')}}
-function updateMemberStatus(id,s){const a=DB.get('members',[]),i=a.find(m=>m.id===id);if(i){i.status=s;DB.set('members',a);toast('Member status updated','','success')}}
+async function updatePrayerStatus(id,s){const a=DB.get('prayers',[]),i=a.find(p=>p.id===id);if(i){i.status=s;const result=await DB.set('prayers',a);if(result&&result.ok===false)return;toast('Status updated','','success')}}
+async function updateBaptismStatus(id,s){const a=DB.get('baptisms',[]),i=a.find(b=>b.id===id);if(i){i.status=s;const result=await DB.set('baptisms',a);if(result&&result.ok===false)return;toast('Status updated','','success')}}
+async function updateMemberStatus(id,s){const a=DB.get('members',[]),i=a.find(m=>m.id===id);if(i){i.status=s;const result=await DB.set('members',a);if(result&&result.ok===false)return;toast('Member status updated','','success')}}
 function filterMembersTable(s){
   const t=document.getElementById('members-table');if(!t)return;
   t.querySelectorAll('tbody tr').forEach(r=>{
@@ -1462,11 +1463,12 @@ function exportMembers(){
   const a=document.createElement('a');a.href='data:text/csv;charset=utf-8,'+encodeURIComponent(csv);a.download='icf-members.csv';a.click();
   toast('Members exported as CSV','','success');
 }
-function deleteRecord(table,id){
-  if(!confirm('Delete this record?'))return;
-  DB.set(table,DB.get(table,[]).filter(r=>r.id!==id));
-  renderAdminSection(adminSection);toast('Record deleted','','info');
-}
+async function deleteRecord(table,id){
+   if(!confirm('Delete this record?'))return;
+   const result=await DB.set(table,DB.get(table,[]).filter(r=>r.id!==id));
+   if(result&&result.ok===false)return;
+   renderAdminSection(adminSection);toast('Record deleted','','info');
+ }
 function clearAllData(){
   if(!confirm('This will delete all data. Are you sure?'))return;
   ['prayers','baptisms','events','members','seeded'].forEach(k=>DB.remove(k));
@@ -1482,13 +1484,16 @@ function openAdminNoteModal(table,id){
   document.getElementById('admin-note-modal').classList.add('open');
 }
 function closeAdminNoteModal(){document.getElementById('admin-note-modal').classList.remove('open');noteCtx=null}
-function saveAdminNote(){
-  if(!noteCtx)return;
-  const note=document.getElementById('admin-note-text').value.trim();
-  const items=DB.get(noteCtx.table,[]),item=items.find(r=>r.id===noteCtx.id);
-  if(item){item.adminNote=note;DB.set(noteCtx.table,items)}
-  closeAdminNoteModal();renderAdminSection(adminSection);toast('Note saved','','success');
-}
+async function saveAdminNote(){
+   if(!noteCtx)return;
+   const note=document.getElementById('admin-note-text').value.trim();
+   const items=DB.get(noteCtx.table,[]),item=items.find(r=>r.id===noteCtx.id);
+   if(!item){toast('Record not found','Refresh the admin page and try again.','error');return;}
+   item.adminNote=note;
+   const result=await DB.set(noteCtx.table,items);
+   if(result&&result.ok===false)return;
+   closeAdminNoteModal();renderAdminSection(adminSection);toast('Note saved','','success');
+ }
 
 /* ── Add Member Modal ── */
 function openAddMemberModal(){document.getElementById('add-member-modal').classList.add('open')}
