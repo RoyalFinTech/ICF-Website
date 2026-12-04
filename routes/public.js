@@ -79,10 +79,12 @@ module.exports = function registerPublicRoutes(app, deps) {
 
   app.get('/api/public-directory',requireStorage,async function(req,res){
     try {
-      const members=await readCollection('members');
+      const result=await Promise.all([readCollection('members'),readCollection('churchRoles')]);
+      const members=result[0],catalog=(result[1][0]&&Array.isArray(result[1][0].items)?result[1][0].items:[]);
+      const activeRoles=new Map(catalog.filter(function(role){return role&&role.active!==false&&role.id&&role.name;}).map(function(role){return [String(role.id),{id:String(role.id),name:String(role.name).slice(0,100),type:role.type==='office'?'office':'ministry'}];}));
       const people=await Promise.all(members.filter(function(m){return m&&m.status==='approved'&&m.publicProfileConsent===true&&m.directoryVisible===true;}).map(async function(m){
-        return {id:m.id,name:String(m.name||'ICF Member').slice(0,120),avatarUrl:await signedAvatarUrl(m),bio:String(m.bio||'').slice(0,500),
-          roles:Array.isArray(m.roles)?m.roles.filter(function(r){return r&&r.name;}).map(function(r){return {id:String(r.id||''),name:String(r.name).slice(0,100),type:r.type==='office'?'office':'ministry'};}):[]};
+        const roles=Array.isArray(m.roles)?m.roles.map(function(role){return role&&activeRoles.get(String(role.id||''));}).filter(Boolean):[];
+        return {id:m.id,name:String(m.name||'ICF Member').slice(0,120),avatarUrl:await signedAvatarUrl(m),bio:String(m.bio||'').slice(0,500),roles:roles};
       }));
       res.json({members:people});
     } catch(error){console.error('Public directory read failed:',error.message);fail(res,503,'The church directory is temporarily unavailable.');}
