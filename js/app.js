@@ -1439,7 +1439,7 @@ function adminSettingsHTML(){
   return '<div><h2 class="section-title" style="margin-bottom:20px">⚙️ Settings</h2>'+
     '<div class="card" style="max-width:500px"><div class="card-header"><div class="font-bold">Admin Credentials</div></div><div class="card-body"><p class="text-dim text-sm" style="margin-bottom:11px">Create the administrator in Supabase Authentication, then grant access in the admin_users table.</p></div></div>'+
     '<div class="card" style="max-width:500px;margin-top:14px"><div class="card-header"><div class="font-bold">Church Information</div></div><div class="card-body text-sm" style="display:flex;flex-direction:column;gap:7px"><div><strong>Name:</strong> <span class="text-dim">International Christian Fellowship – Solution Centre</span></div><div><strong>Location:</strong> <span class="text-dim">Mariama Kunda, Kombo North, The Gambia</span></div><div><strong>Phone:</strong> <span class="text-dim">+220 9526987</span></div><div><strong>Overseers:</strong> <span class="text-dim">Pastor Mrs. Cecilia Romano &amp; Evangelist Daniel Romano</span></div></div></div>'+
-    '<div class="card" style="max-width:500px;margin-top:14px;border-color:rgba(220,38,38,0.2)"><div class="card-header"><div class="font-bold text-sm" style="color:var(--red)">Danger Zone</div></div><div class="card-body"><p class="text-dim text-sm" style="margin-bottom:11px">Clear all locally stored data (cannot be undone).</p><button class="btn btn-danger" onclick="clearAllData()">🗑️ Clear All Data</button></div></div>'+
+    '<div class="card" style="max-width:500px;margin-top:14px;border-color:rgba(220,38,38,0.2)"><div class="card-header"><div class="font-bold text-sm" style="color:var(--red)">Danger Zone</div></div><div class="card-body"><p class="text-dim text-sm" style="margin-bottom:11px">Bulk clearing is disabled to protect cloud-backed church records.</p><button class="btn btn-danger" disabled aria-disabled="true" title="Bulk clearing is disabled to protect cloud records">🗑️ Clear All Data (Disabled)</button></div></div>'+
     '</div>';
 }
 
@@ -1470,9 +1470,8 @@ async function deleteRecord(table,id){
    renderAdminSection(adminSection);toast('Record deleted','','info');
  }
 function clearAllData(){
-  if(!confirm('This will delete all data. Are you sure?'))return;
-  ['prayers','baptisms','events','members','seeded'].forEach(k=>DB.remove(k));
-  seedData();seedMedia();renderAdminSection(adminSection);toast('Data cleared and reseeded','','info');
+  toast('Bulk data clearing is disabled','This control previously cleared cloud-backed Supabase collections. Individual record deletion remains available with confirmation.','warning');
+  return false;
 }
 
 /* ── Admin Note Modal ── */
