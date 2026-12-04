@@ -60,7 +60,7 @@ module.exports = function registerPublicRoutes(app, deps) {
         if (collection === 'sermons') records = records.filter(function (item) { return item.published !== false; });
         if (collection === 'announcements') records = records.filter(function (item) { return !item.expiry || new Date(item.expiry) >= new Date(); });
         if (collection === 'prayers') records = records.filter(function (item) { return item.publicShareConsent === true && (item.status === 'praying' || item.status === 'answered'); }).map(function (item) {
-          return { id:item.id, requesterName:item.anonymous ? 'Anonymous' : String(item.requesterName || 'Church member'),
+          return { id:item.id, requesterName:'Anonymous',
             category:item.category, request:item.request, status:item.status,
             adminNote:item.status === 'answered' ? item.adminNote : '', anonymous:Boolean(item.anonymous), createdAt:item.createdAt };
         });
