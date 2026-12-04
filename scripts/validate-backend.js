@@ -2,6 +2,7 @@
 const registerAuthRoutes = require('../routes/auth');
 const registerPublicRoutes = require('../routes/public');
 const registerAdminRoutes = require('../routes/admin');
+const { canAccessCollection } = require('../lib/admin-permissions');
 const crypto = require('node:crypto');
 const path = require('node:path');
 const fs = require('node:fs');
@@ -13,10 +14,10 @@ const app = {};
 function middleware(_req, _res, next) { if (next) next(); }
 function fakeMulter() { return { single: function () { return middleware; } }; }
 fakeMulter.memoryStorage = function () { return {}; };
-const base = { fail:function(){}, requireStorage:middleware };
+const base = { fail:function(){}, requireStorage:middleware, canAccessCollection:canAccessCollection };
 registerAuthRoutes(app, Object.assign({},base,{loginLimit:middleware,publicLimit:middleware,authClient:function(){},db:function(){},insertRecord:function(){},crypto:crypto}));
 registerPublicRoutes(app, Object.assign({},base,{PUBLIC_COLLECTIONS:[],readCollection:function(){},PUBLIC_SUBMISSIONS:new Set(),publicLimit:middleware,publicRecord:function(){},insertRecord:function(){},authClient:function(){},db:function(){},multer:fakeMulter,crypto:crypto,PUBLIC_BUCKET:'public-test'}));
-registerAdminRoutes(app, Object.assign({},base,{requireAdmin:middleware,COLLECTIONS:[],readCollection:function(){},validCollection:function(){return true;},replaceCollection:function(){},multer:fakeMulter,MAX_UPLOAD_BYTES:15*1024*1024,path:path,crypto:crypto,PUBLIC_BUCKET:'public-test',PRIVATE_BUCKET:'private-test',db:function(){}}));
+registerAdminRoutes(app, Object.assign({},base,{requireAdmin:middleware,requireAdminPermission:function(){return middleware;},COLLECTIONS:[],readCollection:function(){},validCollection:function(){return true;},replaceCollection:function(){},multer:fakeMulter,MAX_UPLOAD_BYTES:15*1024*1024,path:path,crypto:crypto,PUBLIC_BUCKET:'public-test',PRIVATE_BUCKET:'private-test',db:function(){},canAccessCollection:canAccessCollection}));
 const required=['GET /api/public/auth-config','POST /api/auth/password-reset-request','POST /api/auth/password-reset-complete','POST /api/auth/resend-confirmation','POST /api/auth/login','POST /api/auth/member-login','POST /api/public/member-signup','GET /api/public-directory','GET /api/member/profile','PUT /api/member/profile','POST /api/member/avatar','GET /api/public-directory','GET /api/member/profile','PUT /api/member/profile','POST /api/member/avatar','GET /api/public-data','POST /api/public/:collection','GET /api/admin/records','GET /api/admin/records/:collection','PUT /api/admin/records/:collection','PUT /api/admin/records/:collection/:recordId','DELETE /api/admin/records/:collection/:recordId','POST /api/admin/uploads','GET /api/admin/broadcast/config','GET /api/admin/broadcast/hymns','POST /api/admin/broadcast/hymns','DELETE /api/admin/broadcast/hymns/:id','GET /api/admin/broadcast/sessions','POST /api/admin/broadcast/sessions','GET /api/admin/broadcast/recording-readiness','GET /api/admin/broadcast/sessions/:id/phone-presentation','POST /api/admin/broadcast/sessions/:id/token','POST /api/admin/broadcast/sessions/:id/start','PATCH /api/admin/broadcast/sessions/:id/overlay','POST /api/admin/broadcast/sessions/:id/end','PATCH /api/admin/broadcast/sessions/:id/recording','GET /api/admin/broadcast/sessions/:id/recordings','POST /api/admin/broadcast/sessions/:id/recording/start','POST /api/admin/broadcast/sessions/:id/recording/stop','GET /api/admin/broadcast/recordings','GET /api/admin/broadcast/recordings/:recordingId/download','GET /api/public/live','POST /api/public/live/token'];
 for (const route of required) if (!seen.includes(route)) throw new Error('Backend route not registered: ' + route);
 
@@ -82,3 +83,11 @@ if (!/presentation_config:config/.test(broadcastRoutes)) throw new Error('Broadc
 
 const hymnRoutes = fs.readFileSync(path.join(__dirname, '..', 'routes/admin.js'), 'utf8');
 if (!hymnRoutes.includes("from('worship_hymns')")) throw new Error('Protected ICF hymn library routes are missing.');
+
+const permissions = require('../lib/admin-permissions');
+if (!permissions.canUsePermission('super_admin','manage_admins')) throw new Error('Super Admin must retain full privileges.');
+if (permissions.canUsePermission('senior_pastor','manage_admins')) throw new Error('Senior Pastor must not appoint administrators.');
+if (!permissions.canAccessCollection('senior_pastor','members','write')) throw new Error('Senior Pastor must manage members.');
+if (permissions.canAccessCollection('junior_pastor','siteSettings','write')) throw new Error('Junior Pastor must not change system settings.');
+if (!permissions.canUsePermission('media_admin','broadcast')) throw new Error('Media Admin must access broadcast tools.');
+if (permissions.canUsePermission('admin','manage_admins')) throw new Error('Legacy admin role must fail closed.');
