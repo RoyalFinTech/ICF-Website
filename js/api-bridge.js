@@ -543,7 +543,7 @@ window.submitPrayerForm = function () {
     var category = (document.getElementById('pf-category') || {value:'other'}).value;
     var prayer = (document.getElementById('pf-request') || {value:''}).value.trim();
     if ((!anonymous && !name) || !prayer) { if (typeof toast === 'function') toast('Missing details','Enter your name or select anonymous, and provide a prayer request.','error'); return; }
-    request('/public/prayers',{method:'POST',body:{requesterName:name,email:email,category:category,request:prayer,anonymous:anonymous}})
+    request('/public/prayers',{method:'POST',body:{requesterName:name,email:email,category:category,request:prayer,anonymous:anonymous,publicShareConsent:!!(document.getElementById('pf-public-consent')&&document.getElementById('pf-public-consent').checked)}})
       .then(function (item) {
         originalSet('prayers',[item].concat(originalGet('prayers',[])));
         if (typeof closePrayerModal === 'function') closePrayerModal();
@@ -558,7 +558,7 @@ window.submitPrayerForm = function () {
     var email = (document.getElementById('bf-email') || {value:''}).value.trim();
     var testimony = (document.getElementById('bf-testimony') || {value:''}).value.trim();
     if (name.length < 2 || phone.length < 6 || !date) { if (typeof toast === 'function') toast('Missing details','Enter your name, phone number, and preferred date.','error'); return; }
-    request('/public/baptisms',{method:'POST',body:{fullName:name,phone:phone,email:email,testimony:testimony,preferredDate:date}})
+    request('/public/baptisms',{method:'POST',body:{fullName:name,phone:phone,email:email,testimony:testimony,preferredDate:date,publicShareConsent:!!(document.getElementById('bf-public-consent')&&document.getElementById('bf-public-consent').checked)}})
       .then(function () {
         if (typeof closeBaptismModal === 'function') closeBaptismModal();
         if (typeof renderBaptisms === 'function') renderBaptisms();
