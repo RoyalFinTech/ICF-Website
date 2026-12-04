@@ -166,6 +166,11 @@ async function adminIdentity(token) {
   const role = await db().from('admin_users').select('role,display_name').eq('user_id', checked.data.user.id).maybeSingle();
   if (role.error) throw role.error;
   if (!role.data) return { error: 'This account has not been granted administrator access.', status: 403 };
+  // Only explicitly provisioned super administrators may enter the admin API.
+  // Church ministry/member roles are separate and never grant portal privileges.
+  if (String(role.data.role || '').toLowerCase() !== 'super_admin') {
+    return { error: 'This account does not have the required administrator permission.', status: 403 };
+  }
   return { user: checked.data.user, admin: role.data };
 }
 async function requireAdmin(req, res, next) {
