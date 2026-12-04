@@ -21,6 +21,7 @@ const worshipStudioSource = fs.readFileSync(path.join(ROOT, 'js/worship-studio.j
 const worshipViewerSource = fs.readFileSync(path.join(ROOT, 'js/worship-viewer.js'), 'utf8');
 const outputHtml = fs.readFileSync(path.join(ROOT, 'program-output.html'), 'utf8');
 if (!worshipViewerSource.includes("grid.style.gridTemplateColumns='repeat('+gridColumns+',minmax(0,1fr))'") || !worshipViewerSource.includes("v.style.width='50%'") || !outputHtml.includes('stage[data-camera-layout=split] #live-remote-cameras') || !outputHtml.includes('stage[data-camera-layout=grid] .live-remote-camera-tile')) throw new Error('Public broadcast split/grid layouts must compose the main camera and remote phone feeds without full-screen overlap.');
+if (outputHtml.includes('\\\\n.stage[data-camera-layout=split]') || !outputHtml.includes('}\n.stage[data-camera-layout=split]')) throw new Error('Programme output split/grid CSS rules must be separated by real stylesheet newlines, not literal escape text.');
 
 const broadcastRoutesSource = fs.readFileSync(path.join(ROOT, 'routes/admin.js'), 'utf8');
 const approvedThemeBackgrounds = [
