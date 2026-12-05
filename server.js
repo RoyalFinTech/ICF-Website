@@ -363,7 +363,7 @@ function serveChurchPdf(filename, downloadName) {
       'Content-Disposition':disposition+'; filename="'+downloadName+'"',
       'X-Content-Type-Options':'nosniff',
       'Accept-Ranges':'bytes',
-      'Cache-Control':'no-store'
+      'Cache-Control':'public, max-age=86400, stale-while-revalidate=604800'
     });
     res.sendFile(path.join(ROOT,filename),function(error){if(error&&!res.headersSent)next(error);});
   };
