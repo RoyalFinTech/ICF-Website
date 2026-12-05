@@ -760,13 +760,344 @@
   </div>
 </div>
 
-<!-- ICF_INCLUDE:pages/sermons -->
-<!-- ICF_INCLUDE:pages/gallery -->
-<!-- ICF_INCLUDE:pages/announcements -->
-<!-- ICF_INCLUDE:pages/membership -->
-<!-- ICF_INCLUDE:pages/church-directory -->
-<!-- ICF_INCLUDE:pages/workers -->
-<!-- ICF_INCLUDE:partials/modals -->
-<!-- ICF_INCLUDE:layout/footer -->
+<!-- ═══ SERMONS PAGE ════════════════════════════ -->
+<div id="page-sermons" class="page page-content">
+  <div class="container">
+    <div class="page-header">
+      <div class="page-header-inner">
+        <div class="page-title">
+          <div style="font-size:1.8rem">📖</div>
+          <div><h1>Sermons</h1><p>Messages from ICF Solution Centre</p></div>
+        </div>
+      </div>
+    </div>
+    <div class="grid-2" id="sermons-grid"><div class="empty-state"><div class="spinner"></div></div></div>
+  </div>
+</div>
+
+<!-- ═══ GALLERY PAGE ════════════════════════════ -->
+<div id="page-gallery" class="page page-content">
+  <div class="container">
+    <div class="page-header">
+      <div class="page-header-inner">
+        <div class="page-title">
+          <div style="font-size:1.8rem">📷</div>
+          <div><h1>Media Gallery</h1><p>Photos from ICF Gambia's ministry and mission outreach</p></div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Featured Mission Story: Fofuo Mission Outreach -->
+    <div class="card" style="margin-bottom:28px;border-left:3px solid var(--gold)">
+      <div class="card-body" style="padding:26px 28px">
+        <div class="badge badge-gold" style="margin-bottom:12px">🌍 Featured Mission</div>
+        <h2 style="margin-bottom:6px">Fofuo Mission Outreach — July 22, 2026</h2>
+        <p class="text-dim text-sm" style="margin-bottom:16px">Location: Fofuo, The Gambia</p>
+        <p class="text-dim" style="line-height:1.8;margin-bottom:14px">The ICF mission team continued its ongoing outreach and church-planting work in Fofuo, The Gambia. The day brought together children, youths, and adults for worship, teaching, prayer, fellowship, and community engagement.</p>
+        <p class="text-dim" style="line-height:1.8;margin-bottom:14px">Women received teaching focused on healthy marriage, while the children and youths joined together in joyful praise and worship. The team also prayed with the children and adults, and spent time listening to the experiences and challenges of the community.</p>
+        <p class="text-dim" style="line-height:1.8;margin-bottom:20px">The outreach reflects a mission journey that began approximately eight years ago and continues to grow through prayer, service, love, and genuine relationships within the community. What began as a cautious welcome has, over time and through consistent, unconditional love and service, grown into a warm and trusted relationship with the Fofuo community.</p>
+        <div class="stats-grid" style="grid-template-columns:repeat(3,1fr);gap:14px;margin-bottom:6px">
+          <div class="card" style="text-align:center;padding:16px"><div style="font-size:1.6rem;font-weight:700;color:var(--gold)">70</div><div class="text-xs text-dim">Children</div></div>
+          <div class="card" style="text-align:center;padding:16px"><div style="font-size:1.6rem;font-weight:700;color:var(--gold)">13</div><div class="text-xs text-dim">Youths</div></div>
+          <div class="card" style="text-align:center;padding:16px"><div style="font-size:1.6rem;font-weight:700;color:var(--gold)">10</div><div class="text-xs text-dim">Adults</div></div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Mission Needs -->
+    <div class="card" style="margin-bottom:28px">
+      <div class="card-header"><div class="font-bold">🙏 How You Can Support the Fofuo Mission</div></div>
+      <div class="card-body">
+        <p class="text-dim text-sm" style="margin-bottom:16px;line-height:1.7">The mission currently has several needs as it continues to grow. Your prayer and partnership make a real difference.</p>
+        <div class="grid-2" style="gap:14px">
+          <div class="info-row"><div class="info-icon">🏗️</div><div><div class="info-label">Land</div><div class="info-value text-sm">A permanent meeting place and accommodation for missionaries</div></div></div>
+          <div class="info-row"><div class="info-icon">🪑</div><div><div class="info-label">Furnishings</div><div class="info-value text-sm">Seating and chairs for gatherings</div></div></div>
+          <div class="info-row"><div class="info-icon">🛏️</div><div><div class="info-label">Mission House</div><div class="info-value text-sm">Two beds and furniture</div></div></div>
+          <div class="info-row"><div class="info-icon">🚙</div><div><div class="info-label">Transportation</div><div class="info-value text-sm">A suitable vehicle — roads are very difficult, especially in the rainy season</div></div></div>
+          <div class="info-row"><div class="info-icon">🎵</div><div><div class="info-label">Youth Choir</div><div class="info-value text-sm">An iPad for the youth to download and practise songs</div></div></div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Category Filter -->
+    <div id="gallery-filters" style="display:flex;flex-wrap:wrap;gap:8px;margin-bottom:22px"></div>
+
+    <div class="grid-3" id="gallery-grid"><div class="empty-state"><div class="spinner"></div></div></div>
+  </div>
+</div>
+
+<!-- ═══ ANNOUNCEMENTS PAGE ══════════════════════ -->
+<div id="page-announcements" class="page page-content">
+  <div class="container">
+    <div class="page-header">
+      <div class="page-header-inner">
+        <div class="page-title">
+          <div style="font-size:1.8rem">📢</div>
+          <div><h1>Announcements</h1><p>Latest news from ICF Solution Centre</p></div>
+        </div>
+      </div>
+    </div>
+    <div style="display:flex;flex-direction:column;gap:16px" id="announcements-grid">
+      <div class="empty-state"><div class="spinner"></div></div>
+    </div>
+  </div>
+</div>
+
+<!-- ═══ MEMBERSHIP ════════════════════════════════ -->
+<div id="page-membership" class="page page-content">
+  <header class="pdf-hero">
+    <img src="/icf-logo-transparent.png"  data-logo="1" alt="ICF Logo" class="pdf-hero-logo site-logo fade-in-up"/>
+    <p class="pdf-tag fade-in-up">Faith &bull; Community &bull; Transformation</p>
+    <h1 class="fade-in-up">Membership, Mission &amp; Statement of Belief</h1>
+    <p class="pdf-desc fade-in-up">Becoming a member of ICF is more than joining an organisation — it's becoming part of the family of God. Below you'll find what membership means, what it asks of you, and the official document in full.</p>
+  </header>
+
+  <div class="container fade-in-up">
+    <div class="pdf-req-grid">
+      <div class="pdf-req-card glass-card">
+        <h4>🤝 Belonging</h4>
+        <p>Members are loved, prayed for, and supported by the church family — with counsel, teaching, and practical support in times of need.</p>
+      </div>
+      <div class="pdf-req-card glass-card">
+        <h4>🙏 Unity &amp; Responsibility</h4>
+        <p>Members commit to protecting church unity, sharing in its growth, and handling disagreements in a Scriptural, loving way.</p>
+      </div>
+      <div class="pdf-req-card glass-card">
+        <h4>🛠️ Serving</h4>
+        <p>Every member is encouraged to discover their gifts and take part in serving within at least one ministry of the church.</p>
+      </div>
+      <div class="pdf-req-card glass-card">
+        <h4>✝️ Faith</h4>
+        <p>Membership is grounded in our Statement of Belief — the Bible as God's Word, the Trinity, salvation through Christ, and a life of obedience and witness.</p>
+      </div>
+    </div>
+  </div>
+
+  <div class="pdf-frame-wrap">
+    <div class="pdf-actions fade-in-up">
+      <button type="button" class="pdf-btn-primary" onclick="openFullscreenPDF('membershipPdfFrame')">📄 View Full Screen</button>
+      <a class="pdf-btn-ghost" href="membership-statement.pdf" download>⬇ Download ICF Membership Statement PDF</a>
+      <button type="button" class="pdf-btn-ghost" onclick="sharePDF('membership-statement.pdf','ICF Membership, Mission &amp; Statement of Belief')">🔗 Share PDF</button>
+    </div>
+    <div class="pdf-frame glass-card fade-in-up">
+      <iframe id="membershipPdfFrame" src="membership-statement.pdf" title="ICF Membership, Mission & Statement of Belief" allowfullscreen></iframe>
+    </div>
+    <div class="pdf-fallback glass-card" id="membershipPdfFallback">
+      <strong>Your browser cannot display this document.</strong>
+      <p><a class="pdf-btn-primary" href="membership-statement.pdf" target="_blank" rel="noopener" style="text-decoration:none">Click here to open the PDF</a></p>
+    </div>
+  </div>
+</div>
+
+<!-- Public ICF church members directory -->
+<div id="page-church-directory" class="page page-content">
+  <div class="container">
+    <div class="page-header">
+      <div class="page-header-inner">
+        <div class="page-title">
+          <div style="font-size:1.8rem">👥</div>
+          <div><h1>Our Church Family</h1><p>Meet ICF Gambia members serving in approved church offices and ministry teams</p></div>
+        </div>
+      </div>
+    </div>
+    <div class="card" style="margin-bottom:20px">
+      <div class="card-body">
+        <p class="text-dim" style="line-height:1.7">This directory includes only members whose membership has been approved and who have chosen to make their profile public. Church roles shown here are assigned by ICF administrators.</p>
+      </div>
+    </div>
+    <div id="icf-public-directory-grid" class="public-directory-grid" aria-live="polite">
+      <div class="empty-state"><div class="spinner"></div><p>Loading our church family…</p></div>
+    </div>
+  </div>
+</div>
+
+<!-- ═══ WORKER'S MANUAL ════════════════════════════════ -->
+<div id="page-workers" class="page page-content">
+  <header class="pdf-hero">
+    <img src="/icf-logo-transparent.png"  data-logo="1" alt="ICF Logo" class="pdf-hero-logo site-logo fade-in-up"/>
+    <p class="pdf-tag fade-in-up">Faith &bull; Community &bull; Transformation</p>
+    <h1 class="fade-in-up">Worker's Manual</h1>
+    <p class="pdf-desc fade-in-up">Guidelines for conduct and practice for everyone serving in the ICF Ministry and Movement — from qualifications and duties to our code of conduct and approach to discipline and growth.</p>
+  </header>
+
+  <div class="pdf-frame-wrap">
+    <div class="pdf-actions fade-in-up">
+      <button type="button" class="pdf-btn-primary" onclick="openFullscreenPDF('workersPdfFrame')">📄 View Full Screen</button>
+      <a class="pdf-btn-ghost" href="workers-manual.pdf" download>⬇ Download ICF Workers’ Manual PDF</a>
+      <button type="button" class="pdf-btn-ghost" onclick="sharePDF('workers-manual.pdf',&quot;ICF Worker's Manual&quot;)">🔗 Share PDF</button>
+    </div>
+    <div class="pdf-frame glass-card fade-in-up">
+      <iframe id="workersPdfFrame" src="workers-manual.pdf" title="ICF Worker's Manual" allowfullscreen></iframe>
+    </div>
+    <div class="pdf-fallback glass-card" id="workersPdfFallback">
+      <strong>Your browser cannot display this document.</strong>
+      <p><a class="pdf-btn-primary" href="workers-manual.pdf" target="_blank" rel="noopener" style="text-decoration:none">Click here to open the PDF</a></p>
+    </div>
+  </div>
+</div>
+
+<div class="pdf-toast" id="pdfToast" role="status" aria-live="polite"></div>
+
+</main>
+
+<!-- ═══ MODALS ════════════════════════════════ -->
+
+<!-- Prayer Modal -->
+<div class="modal-overlay" id="prayer-modal" onclick="if(event.target===this)closePrayerModal()">
+  <div class="modal">
+    <div class="modal-header"><div class="modal-title">🙏 Submit Prayer Request</div><button class="modal-close" onclick="closePrayerModal()">✕</button></div>
+    <div id="prayer-form">
+      <div class="form-group" id="prayer-name-group"><label class="form-label">Your Name</label><input class="form-input" type="text" id="pf-name" placeholder="Enter your name"/></div>
+      <div class="form-group"><label class="form-label" style="display:flex;align-items:center;gap:8px;cursor:pointer"><input type="checkbox" id="anon-checkbox" onchange="toggleAnonymous()" style="accent-color:var(--gold);width:16px;height:16px"/> Submit anonymously</label></div>
+      <div class="form-group"><label class="form-label">Email <span>(Optional – for updates)</span></label><input class="form-input" type="email" id="pf-email" placeholder="your@email.com"/></div>
+      <div class="form-group"><label class="form-label">Category</label>
+        <select class="form-select" id="pf-category">
+          <option value="healing">💊 Healing</option>
+          <option value="financial">💰 Financial</option>
+          <option value="family">👨‍👩‍👧 Family</option>
+          <option value="spiritual">✝️ Spiritual Growth</option>
+          <option value="other" selected>📌 Other</option>
+        </select>
+      </div>
+      <div class="form-group"><label class="form-label">Prayer Request</label><textarea class="form-textarea" id="pf-request" rows="4" placeholder="Share your prayer request..."></textarea></div>
+      <div class="form-group"><label class="form-label" style="display:flex;align-items:flex-start;gap:8px;cursor:pointer"><input type="checkbox" id="pf-public-consent" style="margin-top:3px;accent-color:var(--gold)"/> I give ICF permission to share this prayer request publicly on the church website. This is optional.</label></div>
+      <div style="display:flex;gap:10px;margin-top:4px">
+        <button type="button" class="btn btn-outline" style="flex:1" onclick="closePrayerModal()">Cancel</button>
+        <button type="button" class="btn btn-primary" style="flex:2" onclick="submitPrayerForm()">🙏 Submit Request</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- Baptism Modal -->
+<div class="modal-overlay" id="baptism-modal" onclick="if(event.target===this)closeBaptismModal()">
+  <div class="modal">
+    <div class="modal-header"><div class="modal-title">💧 Book a Baptism</div><button class="modal-close" onclick="closeBaptismModal()">✕</button></div>
+    <div id="baptism-form">
+      <div class="form-group"><label class="form-label">Full Name *</label><input class="form-input" type="text" id="bf-name" placeholder="Enter your full name"/></div>
+      <div class="form-group"><label class="form-label">Phone Number *</label><input class="form-input" type="tel" id="bf-phone" placeholder="+220 9XXXXXX"/></div>
+      <div class="form-group"><label class="form-label">Email <span>(Optional)</span></label><input class="form-input" type="email" id="bf-email" placeholder="your@email.com"/></div>
+      <div class="form-group"><label class="form-label">Brief Testimony <span>(Optional)</span></label><textarea class="form-textarea" id="bf-testimony" rows="3" placeholder="Share how you came to faith..."></textarea></div>
+      <div class="form-group"><label class="form-label">Preferred Baptism Date *</label><input class="form-input" type="date" id="bf-date"/></div>
+      <div class="form-group"><label class="form-label" style="display:flex;align-items:flex-start;gap:8px;cursor:pointer"><input type="checkbox" id="bf-public-consent" style="margin-top:3px;accent-color:var(--gold)"/> I give ICF permission to share my name and baptism date publicly on the church website. This is optional.</label></div>
+      <div style="display:flex;gap:10px">
+        <button type="button" class="btn btn-outline" style="flex:1" onclick="closeBaptismModal()">Cancel</button>
+        <button type="button" class="btn btn-primary" style="flex:2" onclick="submitBaptismForm()">💧 Submit Booking</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- Admin Note Modal -->
+<div class="modal-overlay" id="admin-note-modal" onclick="if(event.target===this)closeAdminNoteModal()">
+  <div class="modal" style="max-width:420px">
+    <div class="modal-header"><div class="modal-title">📝 Admin Note</div><button class="modal-close" onclick="closeAdminNoteModal()">✕</button></div>
+    <div class="form-group"><label class="form-label">Note / Update</label><textarea class="form-textarea" id="admin-note-text" rows="5" placeholder="Add a note or update..."></textarea></div>
+    <div style="display:flex;gap:10px">
+      <button class="btn btn-outline" style="flex:1" onclick="closeAdminNoteModal()">Cancel</button>
+      <button class="btn btn-primary" style="flex:2" onclick="saveAdminNote()">💾 Save Note</button>
+    </div>
+  </div>
+</div>
+
+<!-- Add Member Modal -->
+<div class="modal-overlay" id="add-member-modal" onclick="if(event.target===this)closeAddMemberModal()">
+  <div class="modal">
+    <div class="modal-header"><div class="modal-title">👤 Add Member</div><button class="modal-close" onclick="closeAddMemberModal()">✕</button></div>
+    <div id="add-member-form">
+      <div class="form-group"><label class="form-label">Full Name *</label><input class="form-input" type="text" id="am-name" placeholder="Enter full name"/></div>
+      <div class="form-group"><label class="form-label">Email</label><input class="form-input" type="email" id="am-email" placeholder="member@email.com"/></div>
+      <div class="form-group"><label class="form-label">Phone</label><input class="form-input" type="tel" id="am-phone" placeholder="+220 XXXXXXX"/></div>
+      <div class="form-group"><label class="form-label">Role</label>
+        <select class="form-select" id="am-role">
+          <option value="member">Member</option>
+          <option value="leader">Leader</option>
+          <option value="admin">Admin</option>
+        </select>
+      </div>
+      <div style="display:flex;gap:10px">
+        <button type="button" class="btn btn-outline" style="flex:1" onclick="closeAddMemberModal()">Cancel</button>
+        <button type="button" class="btn btn-primary" style="flex:2" onclick="submitAddMemberForm()">+ Add Member</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- Add Event Modal -->
+<div class="modal-overlay" id="add-event-modal" onclick="if(event.target===this)closeAddEventModal()">
+  <div class="modal">
+    <div class="modal-header"><div class="modal-title">📅 Add Event</div><button class="modal-close" onclick="closeAddEventModal()">✕</button></div>
+    <div id="add-event-form">
+      <div class="form-group"><label class="form-label">Event Title *</label><input class="form-input" type="text" id="ae-title" placeholder="Event name"/></div>
+      <div class="form-group"><label class="form-label">Type</label>
+        <select class="form-select" id="ae-type">
+          <option value="crusade">🔥 Crusade</option>
+          <option value="fellowship">🤝 Fellowship</option>
+          <option value="prayer">🙏 Prayer Meeting</option>
+          <option value="service">⛪ Service</option>
+          <option value="other">📌 Other</option>
+        </select>
+      </div>
+      <div class="form-row">
+        <div class="form-group"><label class="form-label">Start Date *</label><input class="form-input" type="date" id="ae-date"/></div>
+        <div class="form-group"><label class="form-label">End Date <span>(Optional)</span></label><input class="form-input" type="date" id="ae-enddate"/></div>
+      </div>
+      <div class="form-group"><label class="form-label">Location *</label><input class="form-input" type="text" id="ae-location" placeholder="Venue or location"/></div>
+      <div class="form-group"><label class="form-label">Speaker <span>(Optional)</span></label><input class="form-input" type="text" id="ae-speaker" placeholder="Speaker name"/></div>
+      <div class="form-group"><label class="form-label">Description *</label><textarea class="form-textarea" id="ae-desc" rows="3" placeholder="Brief description..."></textarea></div>
+      <div style="display:flex;gap:10px">
+        <button type="button" class="btn btn-outline" style="flex:1" onclick="closeAddEventModal()">Cancel</button>
+        <button type="button" class="btn btn-primary" style="flex:2" onclick="submitAddEventForm()">📅 Add Event</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<div id="toast-container"></div>
+
+<!-- ═══ FOOTER ════════════════════════════════ -->
+<footer id="footer">
+  <div class="footer-grid">
+    <div class="footer-brand">
+      <img src="/icf-logo-transparent.png"  data-logo="1" alt="ICF" class="site-logo"/>
+      <h3>ICF Solution Centre</h3>
+      <p style="color:var(--gold);font-size:10.5px;font-weight:600;letter-spacing:.06em">THE CRUSADERS – MARIAMA KUNDA</p>
+      <p>International Christian Fellowship<br/>Kombo North, The Gambia, West Africa</p>
+      <p style="margin-top:7px"><a href="tel:+2209526987" style="color:var(--gold);font-weight:600">📞 +220 9526987</a></p>
+    </div>
+    <div class="footer-col">
+      <h4>Ministry</h4>
+      <a onclick="navigate('about')">About Us</a>
+      <a onclick="navigate('services')">Service Times</a>
+      <a onclick="navigate('events')">Events &amp; Crusades</a>
+      <a onclick="navigate('about')">Church Planting</a>
+    </div>
+    <div class="footer-col">
+      <h4>Connect</h4>
+      <a onclick="navigate('prayers')">Prayer Requests</a>
+      <a onclick="navigate('baptisms')">Book Baptism</a>
+      <a onclick="navigate('contact')">Contact Us</a>
+      <a onclick="navigate('giving')">Giving, Tithes &amp; Church Support</a>
+      <a onclick="navigate('signup')">Join Our Church</a>
+      <a onclick="navigate('member-profile')">My Member Profile</a>
+      <a onclick="navigate('sermons')">Sermons</a>
+      <a onclick="navigate('gallery')">Media Gallery</a>
+      <a onclick="navigate('announcements')">Announcements</a>
+      <a onclick="navigate('membership')">Membership</a>
+      <a onclick="navigate('workers')">Worker's Manual</a>
+    </div>
+    <div class="footer-col">
+      <h4>Leadership</h4>
+      <a onclick="navigate('about')">Pastor Mrs. Cecilia Romano</a>
+      <a onclick="navigate('about')">Evg. Daniel Romano</a>
+      <button onclick="navigate('admin-login')">🛡️ Admin Portal</button>
+    </div>
+  </div>
+  <div class="footer-bottom">
+    <p>© 2024–2026 International Christian Fellowship – Solution Centre. All rights reserved.</p>
+    <div class="footer-powered">Powered by <a href="https://royalfintechwebsite.onrender.com/royal_fintech_website.html" target="_blank" rel="noopener noreferrer" aria-label="Visit RoyalFinTech website">RoyalFinTech</a></div>
+  </div>
+</footer>
+
 </body>
 </html>
