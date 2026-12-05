@@ -477,8 +477,9 @@ function normalizedLiveKitUrl(){var raw=String(process.env.LIVEKIT_URL||'').trim
         preset:0
       });
       startedEgressId=egress.egress_id;
+      const initialRecordingStatus=egress.status==='EGRESS_ACTIVE'?'active':'starting';
       const saved=await db().from('broadcast_recordings').update({
-        egress_id:egress.egress_id,status:'active',updated_at:new Date().toISOString()
+        egress_id:egress.egress_id,status:initialRecordingStatus,updated_at:new Date().toISOString()
       }).eq('id',row.id).select('id,status,storage_path,started_at').single();
       if(saved.error)throw saved.error;
       const sessionStatus=await db().from('broadcast_sessions').update({recording_status:'cloud_recording',updated_at:new Date().toISOString()}).eq('id',current.id);if(sessionStatus.error)throw sessionStatus.error;
