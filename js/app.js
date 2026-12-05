@@ -1267,7 +1267,57 @@ function adminLogout(){
 let adminSection='dashboard';
 const ADMIN_SECTION_ACCESS={dashboard:['super_admin','senior_pastor','junior_pastor','media_admin','worship_admin'],members:['super_admin','senior_pastor','junior_pastor'],prayers:['super_admin','senior_pastor','junior_pastor'],baptisms:['super_admin','senior_pastor','junior_pastor'],events:['super_admin','senior_pastor','junior_pastor'],sermons:['super_admin','senior_pastor','media_admin'],announcements:['super_admin','senior_pastor','media_admin'],media:['super_admin','media_admin'],livestream:['super_admin','media_admin','worship_admin'],administrators:['super_admin'],messages:['super_admin'],nationality:['super_admin'],language:['super_admin'],'theme-slider':['super_admin'],newsletter:['super_admin'],analytics:['super_admin'],settings:['super_admin'],giving:['super_admin']};
 function adminCanOpenSection(section){const u=JSON.parse(_store.getItem('icf_admin_user')||'{}');return (ADMIN_SECTION_ACCESS[section]||[]).includes(String(u.role||''));}
-function renderAdminPortal(){const u=JSON.parse(_store.getItem('icf_admin_user')||'{}');const el=document.getElementById('admin-user-name');if(el)el.textContent=(u.name||'Admin')+' · '+String(u.role||'').replace(/_/g,' ');document.querySelectorAll('.sidebar-item[data-section]').forEach(function(item){item.style.display=adminCanOpenSection(item.dataset.section)?'':'none';});if(!adminCanOpenSection(adminSection))adminSection='dashboard';renderAdminSection(adminSection);}
+let icfAdminNotifications=[];
+let icfNotificationPoll=null;
+function icfNotificationEscape(value){return String(value==null?'':value).replace(/[&<>"']/g,function(c){return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c];});}
+async function refreshIcfNotifications(){
+  if(!_store.getItem('icf_admin_token')||!window.ICFAdminRequest)return;
+  try{
+    const result=await window.ICFAdminRequest('/admin/notifications',{method:'GET'},15000);
+    icfAdminNotifications=Array.isArray(result.notifications)?result.notifications:[];
+    const count=icfAdminNotifications.filter(n=>!n.read).length;
+    const badge=document.getElementById('icf-notification-count');
+    if(badge){badge.textContent=count>99?'99+':String(count);badge.style.display=count?'inline-block':'none';}
+    const list=document.getElementById('icf-notification-list');
+    if(list&&document.getElementById('icf-notification-panel')?.style.display!=='none')renderIcfNotificationList();
+  }catch(error){console.warn('ICF notifications could not refresh:',error.message||error);}
+}
+function renderIcfNotificationList(){
+  const list=document.getElementById('icf-notification-list');if(!list)return;
+  if(!icfAdminNotifications.length){list.innerHTML='<div class="text-sm text-dim" style="padding:14px 4px">You are all caught up. New website messages and requests will appear here.</div>';return;}
+  list.innerHTML=icfAdminNotifications.map(function(n){
+    const unread=!n.read;
+    return '<button type="button" onclick="openIcfNotification(\''+icfNotificationEscape(n.id)+'\')" style="display:block;width:100%;text-align:left;padding:11px 9px;border:0;border-radius:9px;background:'+(unread?'rgba(212,175,55,.10)':'transparent')+';color:inherit;cursor:pointer;margin-bottom:5px"><span style="display:flex;align-items:center;gap:8px"><strong style="font-size:13px">'+icfNotificationEscape(n.title)+'</strong>'+(unread?'<span style="width:7px;height:7px;border-radius:50%;background:#d4af37;flex:0 0 7px"></span>':'')+'</span><span style="display:block;font-size:12px;opacity:.75;margin-top:4px">'+icfNotificationEscape(n.message||'Open to review')+'</span><span style="display:block;font-size:10px;opacity:.55;margin-top:4px">'+icfNotificationEscape(n.createdAt||'')+'</span></button>';
+  }).join('');
+}
+function toggleIcfNotificationPanel(){
+  const panel=document.getElementById('icf-notification-panel'),bell=document.getElementById('icf-notification-bell');if(!panel)return;
+  const opening=panel.style.display==='none';panel.style.display=opening?'block':'none';
+  if(bell)bell.setAttribute('aria-expanded',opening?'true':'false');
+  if(opening){renderIcfNotificationList();refreshIcfNotifications();}
+}
+async function openIcfNotification(id){
+  const item=icfAdminNotifications.find(n=>n.id===id);if(!item)return;
+  if(!item.read&&window.ICFAdminRequest){
+    try{await window.ICFAdminRequest('/admin/notifications/read',{method:'POST',body:{id:id}});item.read=true;}
+    catch(error){toast('Notification not updated',error.message||'Please retry.','error');return;}
+  }
+  const panel=document.getElementById('icf-notification-panel');if(panel)panel.style.display='none';
+  const bell=document.getElementById('icf-notification-bell');if(bell)bell.setAttribute('aria-expanded','false');
+  const sections={message:'messages',prayer:'prayers',baptism:'baptisms',member:'members'};
+  const section=sections[item.type];if(section)setAdminSection(section);
+  refreshIcfNotifications();
+}
+function initIcfNotifications(){
+  refreshIcfNotifications();
+  if(icfNotificationPoll)clearInterval(icfNotificationPoll);
+  icfNotificationPoll=setInterval(refreshIcfNotifications,30000);
+}
+document.addEventListener('click',function(event){
+  const panel=document.getElementById('icf-notification-panel'),bell=document.getElementById('icf-notification-bell');
+  if(panel&&panel.style.display!=='none'&&!panel.contains(event.target)&&!bell?.contains(event.target)){panel.style.display='none';if(bell)bell.setAttribute('aria-expanded','false');}
+});
+function renderAdminPortal(){const u=JSON.parse(_store.getItem('icf_admin_user')||'{}');const el=document.getElementById('admin-user-name');if(el)el.textContent=(u.name||'Admin')+' · '+String(u.role||'').replace(/_/g,' ');document.querySelectorAll('.sidebar-item[data-section]').forEach(function(item){item.style.display=adminCanOpenSection(item.dataset.section)?'':'none';});if(!adminCanOpenSection(adminSection))adminSection='dashboard';renderAdminSection(adminSection);initIcfNotifications();}
 function setAdminSection(s){if(!adminCanOpenSection(s)){toast('Access restricted','Your administrator role does not include this section.','error');return;}adminSection=s;document.querySelectorAll('.sidebar-item').forEach(el=>el.classList.toggle('active',el.dataset.section===s));renderAdminSection(s);}
 function renderAdminSection(s){
   const c=document.getElementById('admin-content');if(!c)return;
