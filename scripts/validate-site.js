@@ -149,6 +149,8 @@ if (!countryAppSource.includes('window.ICFCountryData.getAll()') || !countryAppS
 const studioSource = fs.readFileSync(path.join(ROOT, 'js/worship-studio.js'), 'utf8');
 const viewerSource = fs.readFileSync(path.join(ROOT, 'js/worship-viewer.js'), 'utf8');
 const adminSource = fs.readFileSync(path.join(ROOT, 'routes/admin.js'), 'utf8');
+if (!adminSource.includes(".select('*').eq('broadcast_session_id',req.params.id)") || !adminSource.includes("if(requestedRecordingId)recordingQuery=recordingQuery.eq('id',requestedRecordingId)")) throw new Error('Cloud recording recovery must scope any requested recording ID to the broadcast session in the route URL.');
+
 new Function(studioSource);
 new Function(viewerSource);
 new Function(fs.readFileSync(path.join(ROOT, 'js/camera-join.js'), 'utf8'));
