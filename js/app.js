@@ -1037,7 +1037,7 @@ function initTheme(){
 }
 
 /* ── Router ── */
-const ROUTES=['home','about','services','events','prayers','baptisms','contact','login','signup','password-reset','email-confirmed','admin-login','admin-portal','sermons','gallery','announcements','membership','workers','member-profile','church-directory'];
+const ROUTES=['home','about','services','events','prayers','baptisms','contact','giving','login','signup','password-reset','email-confirmed','admin-login','admin-portal','sermons','gallery','announcements','membership','workers','member-profile','church-directory'];
 function navigate(page){
   if(page==='member-profile'&&!_store.getItem('icf_member_token')){navigate('login');return}
   if(page==='admin-portal'){if(!_store.getItem('icf_admin_token')){navigate('admin-login');return}}
