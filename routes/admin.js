@@ -193,21 +193,30 @@ function normalizedLiveKitUrl(){var raw=String(process.env.LIVEKIT_URL||'').trim
     return body;
   }
   async function verifyMp4Container(storageClient,bucket,key,contentLength) {
-    if(!(Number(contentLength)>=32))throw new Error('The archive object is too small to be a valid MP4 file.');
+    const total=Number(contentLength);
+    if(!(total>=32))throw new Error('The archive object is too small to be a valid MP4 file.');
     const {GetObjectCommand}=require('@aws-sdk/client-s3');
-    const response=await storageClient.send(new GetObjectCommand({Bucket:bucket,Key:key,Range:'bytes=0-31'}));
-    let bytes;
-    if(response.Body&&typeof response.Body.transformToByteArray==='function')bytes=await response.Body.transformToByteArray();
-    else if(response.Body&&typeof response.Body[Symbol.asyncIterator]==='function'){
-      const chunks=[];let total=0;
-      for await(const chunk of response.Body){const part=Buffer.from(chunk);chunks.push(part);total+=part.length;if(total>=64)break;}
-      bytes=Buffer.concat(chunks);
-    }else bytes=Buffer.from(response.Body||[]);
-    const header=Buffer.from(bytes);
-    if(header.length<12||header.toString('ascii',4,8)!=='ftyp')throw new Error('The uploaded object does not have a valid MP4 file signature (ftyp). It will not be marked completed.');
-    const boxSize=header.readUInt32BE(0);
-    if(boxSize<16||boxSize>Number(contentLength))throw new Error('The uploaded MP4 has an invalid file-type box header.');
-    return {verified:true,majorBrand:bytes.toString('ascii',8,12),contentLength:Number(contentLength)};
+    async function readRange(start,end){
+      const response=await storageClient.send(new GetObjectCommand({Bucket:bucket,Key:key,Range:'bytes='+start+'-'+end}));
+      if(response.Body&&typeof response.Body.transformToByteArray==='function')return Buffer.from(await response.Body.transformToByteArray());
+      if(response.Body&&typeof response.Body[Symbol.asyncIterator]==='function'){
+        const chunks=[];let size=0;
+        for await(const chunk of response.Body){const part=Buffer.from(chunk);chunks.push(part);size+=part.length;if(size>1048576)throw new Error('MP4 verification range exceeded its safety limit.');}
+        return Buffer.concat(chunks);
+      }
+      return Buffer.from(response.Body||[]);
+    }
+    const sampleSize=Math.min(1048576,total);
+    const head=await readRange(0,sampleSize-1);
+    if(head.length<12||head.toString('ascii',4,8)!=='ftyp')throw new Error('The uploaded object does not have a valid MP4 file signature (ftyp). It will not be marked completed.');
+    const boxSize=head.readUInt32BE(0);
+    if(boxSize<16||boxSize>total)throw new Error('The uploaded MP4 has an invalid file-type box header.');
+    const tailStart=Math.max(0,total-sampleSize);
+    const tail=tailStart?await readRange(tailStart,total-1):head;
+    const samples=Buffer.concat([head,tail]);
+    if(samples.indexOf('moov')<0)throw new Error('The uploaded MP4 is missing its movie index (moov) box. It will not be marked completed.');
+    if(samples.indexOf('mdat')<0)throw new Error('The uploaded MP4 is missing its media data (mdat) box. It will not be marked completed.');
+    return {verified:true,majorBrand:head.toString('ascii',8,12),contentLength:total,hasMovieIndex:true,hasMediaData:true};
   }
   async function waitForEgressCompletion(egressId, timeoutMs) {
     const deadline=Date.now()+(timeoutMs||25000);
