@@ -173,3 +173,9 @@ if (!givingPage.includes('id="page-giving"') ||
     !givingPage.includes('No payment is being collected')) {
   throw new Error('Giving page must show pending payment channels without enabling unapproved collection.');
 }
+
+const givingPublicRenderer = fs.readFileSync(path.join(ROOT, 'js/admin-modules.js'), 'utf8');
+if (!givingPublicRenderer.includes("fetch('/api/public/giving-settings'") ||
+    !givingPublicRenderer.includes('host.replaceChildren()') ||
+    !givingPublicRenderer.includes('Official details published') ||
+    !givingPublicRenderer.includes('noopener noreferrer')) throw new Error('Public giving details must load dynamically, replace placeholders safely and use safe external links.');
