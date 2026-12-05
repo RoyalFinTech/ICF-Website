@@ -258,3 +258,14 @@ if (!givingPageSource.includes('id="page-giving"') ||
     !givingPageSource.includes('No payment is being collected through this page')) {
   throw new Error('The public Giving page must include its giving categories, 3D illustrations and safe pending-payment messaging.');
 }
+
+const givingAdminTemplate = fs.readFileSync(path.join(ROOT, 'views/pages/admin-portal.html'), 'utf8');
+const givingAdminUi = fs.readFileSync(path.join(ROOT, 'js/admin-modules.js'), 'utf8');
+const givingApp = fs.readFileSync(path.join(ROOT, 'js/app.js'), 'utf8');
+if (!givingAdminTemplate.includes('data-section="giving"') ||
+    !givingAdminUi.includes('function adminGivingSettingsHTML()') ||
+    !givingAdminUi.includes('Official account name') ||
+    !givingAdminUi.includes('Approved Wave number') ||
+    !givingAdminUi.includes('Save private draft') ||
+    !givingAdminUi.includes('Save &amp; publish approved details') ||
+    !givingApp.includes("giving:['super_admin']")) throw new Error('Super Admin Giving & Finance management UI is incomplete or not access-scoped.');
