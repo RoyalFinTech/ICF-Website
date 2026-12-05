@@ -13,8 +13,9 @@
       <a class="pdf-btn-ghost" href="/workers-manual.pdf" target="_blank" rel="noopener">📖 Open Workers’ Manual PDF</a><a class="pdf-btn-ghost" href="/workers-manual.pdf?download=1">⬇ Download ICF Workers’ Manual PDF</a>
       <button type="button" class="pdf-btn-ghost" onclick="sharePDF('workers-manual.pdf',&quot;ICF Worker's Manual&quot;)">🔗 Share PDF</button>
     </div>
+    <div class="pdf-loading" role="status"><span class="pdf-loading-spinner" aria-hidden="true"></span><span>Loading the Workers’ Manual… Larger documents may take a moment to appear.</span></div>
     <div class="pdf-frame glass-card fade-in-up">
-      <iframe id="workersPdfFrame" src="/workers-manual.pdf#toolbar=1&navpanes=1&scrollbar=1&view=Fit" title="ICF Worker's Manual" allowfullscreen></iframe>
+      <iframe id="workersPdfFrame" src="/workers-manual.pdf#toolbar=1&navpanes=1&scrollbar=1&view=Fit" title="ICF Worker's Manual" allowfullscreen onload="this.closest('.pdf-frame-wrap').classList.add('pdf-loaded')"></iframe>
     </div>
     <div class="pdf-fallback glass-card" id="workersPdfFallback">
       <strong>Your browser cannot display this document.</strong>
