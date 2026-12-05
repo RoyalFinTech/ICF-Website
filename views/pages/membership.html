@@ -34,8 +34,9 @@
       <a class="pdf-btn-ghost" href="/membership-statement.pdf" target="_blank" rel="noopener">📖 Open Statement of Belief PDF</a><a class="pdf-btn-ghost" href="/membership-statement.pdf?download=1">⬇ Download ICF Statement of Belief PDF</a>
       <button type="button" class="pdf-btn-ghost" onclick="sharePDF('membership-statement.pdf','ICF Membership, Mission &amp; Statement of Belief')">🔗 Share PDF</button>
     </div>
+    <div class="pdf-loading" role="status"><span class="pdf-loading-spinner" aria-hidden="true"></span><span>Loading the Statement of Belief… Larger documents may take a moment to appear.</span></div>
     <div class="pdf-frame glass-card fade-in-up">
-      <iframe id="membershipPdfFrame" src="/membership-statement.pdf#toolbar=1&navpanes=1&scrollbar=1&view=Fit" title="ICF Membership, Mission & Statement of Belief" allowfullscreen></iframe>
+      <iframe id="membershipPdfFrame" src="/membership-statement.pdf#toolbar=1&navpanes=1&scrollbar=1&view=Fit" title="ICF Membership, Mission & Statement of Belief" allowfullscreen onload="this.closest('.pdf-frame-wrap').classList.add('pdf-loaded')"></iframe>
     </div>
     <div class="pdf-fallback glass-card" id="membershipPdfFallback">
       <strong>Your browser cannot display this document.</strong>
