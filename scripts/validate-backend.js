@@ -35,7 +35,7 @@ if (!serverSource.includes("app.use('/api/admin', function (req, res, next)") ||
   throw new Error('Administrator mutations must be audited and the audit feed must be Super Admin-only.');
 }
 const auditUiSource = fs.readFileSync(path.join(__dirname, '..', 'js/admin-modules.js'), 'utf8');
-if (!auditUiSource.includes('Administrator Audit Trail') || !auditUiSource.includes("ICFAdminRequest('/admin/audit?limit=50')")) {
+if (!auditUiSource.includes('Administrator Audit Trail') || !auditUiSource.includes("ICFAdminRequest('/admin/audit?limit=50'")) {
   throw new Error('Super Admin dashboard must expose the protected administrator audit trail.');
 }
 
