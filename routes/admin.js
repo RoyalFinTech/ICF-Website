@@ -26,10 +26,16 @@ module.exports = function registerAdminRoutes(app, deps) {
     try {
       const result=await db().from('admin_users').select('user_id,display_name,role,created_at').order('created_at',{ascending:true});
       if(result.error)throw result.error;
-      const memberRows=await db().from('app_records').select('data').eq('collection','members');
-      if(memberRows.error)throw memberRows.error;
-      const members=new Map((memberRows.data||[]).map(function(row){return [String((row.data||{}).authUserId||''),row.data||{}];}));
-      res.json({administrators:(result.data||[]).map(function(row){const m=members.get(String(row.user_id))||{};return {user_id:row.user_id,display_name:row.display_name,role:row.role,created_at:row.created_at,email:m.email||'',member_id:m.id||''};})});
+      const admins=result.data||[];
+      // Fetch only profiles linked to administrators, not the entire members collection.
+      const linked=await Promise.all(admins.map(async function(row){
+        const member=await db().from('app_records').select('data').eq('collection','members').eq('data->>authUserId',String(row.user_id)).maybeSingle();
+        if(member.error)throw member.error;
+        return [String(row.user_id),member.data&&member.data.data||{}];
+      }));
+      const members=new Map(linked);
+      res.set('Cache-Control','no-store, private');
+      res.json({administrators:admins.map(function(row){const m=members.get(String(row.user_id))||{};return {user_id:row.user_id,display_name:row.display_name,role:row.role,created_at:row.created_at,email:m.email||'',member_id:m.id||''};})});
     } catch(error){console.error('Administrator list failed:',error.message);fail(res,503,'Could not load administrator accounts.');}
   });
   app.post('/api/admin/administrators', requireStorage, requireAdmin, requireAdminPermission('manage_admins'), async function(req,res) {
