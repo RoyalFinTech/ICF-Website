@@ -834,30 +834,30 @@ window.adminContactMessagesHTML=adminContactMessagesHTML;
 window.updateContactMessageStatus=updateContactMessageStatus;
 
 
-/* Admin-only export: records are fetched into the authenticated dashboard before export. */
+/* Admin-only, print-ready church records report. Save the browser print output as PDF. */
 window.exportChurchRecords = function () {
-  var names = ['members','prayers','baptisms','contactMessages','events','sermons','media','announcements','emailHistory','livestream','siteSettings','enabledLangs'];
-  var rows = [['Collection','Record ID','Created At','Record Data']];
-  names.forEach(function (name) {
-    var records = DB.get(name, []);
-    if (!Array.isArray(records)) records = records == null ? [] : [records];
-    records.forEach(function (record) {
-      rows.push([name, record && (record.id || record.userId) || '', record && (record.createdAt || record.updatedAt) || '', JSON.stringify(record)]);
-    });
+  var names=['members','prayers','baptisms','contactMessages','events','sermons','media','announcements','emailHistory','livestream'];
+  function esc(v){return String(v==null?'':v).replace(/[&<>"]/g,function(c){return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c];});}
+  function nice(v){return String(v||'').replace(/([A-Z])/g,' $1').replace(/^./,function(c){return c.toUpperCase();});}
+  function dateOf(r){var v=r&&(r.createdAt||r.submittedAt||r.date||r.updatedAt);if(!v)return '—';var d=new Date(v);return isNaN(d)?String(v):d.toLocaleDateString();}
+  var total=0,sections=[];
+  names.forEach(function(name){
+    var rows=DB.get(name,[]);if(!Array.isArray(rows))rows=rows==null?[]:[rows];if(!rows.length)return;total+=rows.length;
+    var body=rows.map(function(r){
+      var heading=r.name||r.fullName||r.requesterName||r.title||r.subject||r.email||'Church record';
+      var keys=['email','phone','status','category','location','speaker','preacher','request','testimony','description','message'];
+      var details=keys.filter(function(k){return r&&r[k]!==undefined&&r[k]!==null&&String(r[k]).trim()!=='';}).map(function(k){return nice(k)+': '+String(r[k]).replace(/\s+/g,' ').trim();}).join(' · ');
+      return '<tr><td>'+esc(heading)+'</td><td>'+esc(dateOf(r))+'</td><td>'+esc(details||'—')+'</td></tr>';
+    }).join('');
+    sections.push('<section><h2>'+esc(nice(name))+' <small>('+rows.length+')</small></h2><table><thead><tr><th>Record / Person</th><th>Date</th><th>Details</th></tr></thead><tbody>'+body+'</tbody></table></section>');
   });
-  function csv(value) {
-    var text = String(value == null ? '' : value);
-    return '"' + text.replace(/"/g, '""') + '"';
-  }
-  var content = '\uFEFF' + rows.map(function (row) { return row.map(csv).join(','); }).join('\r\n');
-  var blob = new Blob([content], {type:'text/csv;charset=utf-8;'});
-  var url = URL.createObjectURL(blob);
-  var link = document.createElement('a');
-  link.href = url;
-  link.download = 'icf-church-records-' + new Date().toISOString().slice(0,10) + '.csv';
-  document.body.appendChild(link); link.click(); link.remove();
-  window.setTimeout(function () { URL.revokeObjectURL(url); }, 1000);
-  if (typeof toast === 'function') toast('Export prepared','Church records CSV downloaded. Keep this file secure.','success');
+  var stamp=new Date().toLocaleString();
+  var doc='<!doctype html><html><head><meta charset="utf-8"><title>ICF Gambia Church Records</title><style>'+
+  '@page{size:A4 landscape;margin:14mm}*{box-sizing:border-box}body{font:10pt Arial;color:#18243a}header{display:flex;align-items:center;gap:16px;border-bottom:3px solid #c49a43;padding-bottom:12px;margin-bottom:16px}header img{width:72px;height:72px;object-fit:contain}h1{font:700 22pt Georgia;color:#102747;margin:0 0 5px}.muted{color:#667085;font-size:9pt}.meta{margin-left:auto;text-align:right}section{margin:0 0 18px;break-inside:avoid}h2{font-size:13pt;color:#102747;border-left:4px solid #c49a43;padding:5px 9px;margin:0 0 8px}h2 small{font:normal 9pt Arial;color:#667085}table{width:100%;border-collapse:collapse;table-layout:fixed}th{background:#102747;color:#fff;text-align:left;padding:8px;font-size:8.5pt}td{padding:7px 8px;border-bottom:1px solid #e2e6ed;vertical-align:top;overflow-wrap:anywhere;font-size:8.5pt}tbody tr:nth-child(even){background:#f5f7fa}th:first-child{width:22%}th:nth-child(2){width:12%}footer{border-top:1px solid #dce2eb;padding-top:8px;margin-top:20px;color:#667085;font-size:8pt}@media print{body{-webkit-print-color-adjust:exact;print-color-adjust:exact}tr{break-inside:avoid}}'+
+  '</style></head><body><header><img src="/icf-logo-transparent.png" alt="ICF logo"><div><h1>ICF Gambia</h1><strong>Church Administration · Records Report</strong><div class="muted">International Christian Fellowship – Solution Centre · The Crusaders</div><div class="muted">Mariama Kunda, Kombo North, The Gambia · It’s All About Jesus.</div></div><div class="meta muted">Generated<br><strong>'+esc(stamp)+'</strong></div></header><p><strong>Records included:</strong> '+total+' &nbsp; | &nbsp; <strong>Collections:</strong> '+sections.length+' &nbsp; | &nbsp; Confidential – authorised church administration only</p>'+sections.join('')+'<footer>ICF Gambia · Powered by RoyalFinTech · Confidential church administration report</footer><script>window.addEventListener("load",function(){setTimeout(function(){window.focus();window.print();},400);});</script></body></html>';
+  var win=window.open('','_blank');if(!win){toast('Allow pop-ups','Enable pop-ups for this website to create the PDF report.','warning');return;}
+  win.document.open();win.document.write(doc);win.document.close();
+  toast('PDF report prepared','Choose “Save as PDF” in the print window.','success');
 };
 
 window.adminMembersHTML=function(){
@@ -948,7 +948,7 @@ function adminAdministratorsHTML(){
 window.loadAdminAdministrators=async function(){
   var host=document.getElementById('icf-admin-list');if(!host)return;
   try{
-    var result=await window.ICFAdminRequest('/admin/administrators');
+    var result=await window.ICFAdminRequest('/admin/administrators',{},30000);
     var rows=result.administrators||[];
     if(!rows.length){host.innerHTML='<p class="text-dim">No administrator accounts found.</p>';return;}
     host.innerHTML='<div class="table-wrap"><table class="admin-table"><thead><tr><th>Name</th><th>Email</th><th>Role</th><th>Action</th></tr></thead><tbody>'+
@@ -964,7 +964,7 @@ window.loadAdminAudit=async function(){
   var host=document.getElementById('icf-admin-audit');if(!host)return;
   host.innerHTML='<div class="spinner"></div>';
   try{
-    var result=await window.ICFAdminRequest('/admin/audit?limit=50'),rows=result.entries||[];
+    var result=await window.ICFAdminRequest('/admin/audit?limit=50',{},30000),rows=result.entries||[];
     if(!rows.length){host.innerHTML='<p class="text-dim">No administrator activity has been recorded yet.</p>';return;}
     host.innerHTML='<div class="table-wrap"><table class="admin-table"><thead><tr><th>Date / Time</th><th>Administrator</th><th>Role</th><th>Action</th><th>Area / Record</th></tr></thead><tbody>'+
       rows.map(function(row){
@@ -980,7 +980,7 @@ window.assignIcfAdministrator=async function(){
   if(!member||!member.value){toast('Choose a member','Select an approved member first.','warning');return;}
   if(!confirm('Grant '+role.value.replace(/_/g,' ')+' administrator access to this approved member?'))return;
   try{
-    await window.ICFAdminRequest('/admin/administrators',{method:'POST',body:{memberId:member.value,role:role.value}});
+    await window.ICFAdminRequest('/admin/administrators',{method:'POST',body:{memberId:member.value,role:role.value}},30000);
     toast('Administrator access granted','The member can now sign in with their existing account.','success');
     member.value='';await window.loadAdminAdministrators();
   }catch(error){toast('Could not grant access',error.message||'Please try again.','error');}
@@ -988,7 +988,7 @@ window.assignIcfAdministrator=async function(){
 window.removeIcfAdministrator=async function(userId){
   if(!confirm('Remove this person’s administrator access? Their ordinary member account will remain active.'))return;
   try{
-    await window.ICFAdminRequest('/admin/administrators/'+encodeURIComponent(userId),{method:'DELETE'});
+    await window.ICFAdminRequest('/admin/administrators/'+encodeURIComponent(userId),{method:'DELETE'},30000);
     toast('Access removed','The member account has not been deleted.','success');
     await window.loadAdminAdministrators();
   }catch(error){toast('Could not remove access',error.message||'Please try again.','error');}
