@@ -65,7 +65,7 @@ module.exports = function registerPublicRoutes(app, deps) {
       const data = {};
       // These collections are independent. Read them concurrently so one slow
       // collection does not make the entire public homepage wait in series.
-      const entries = await Promise.all(PUBLIC_COLLECTIONS.map(async function (collection) {
+      const settled = await Promise.allSettled(PUBLIC_COLLECTIONS.map(async function (collection) {
         let records = await readCollection(collection);
         // Public responses are explicit projections, never raw admin records.
         function project(item, fields) {
@@ -114,7 +114,22 @@ module.exports = function registerPublicRoutes(app, deps) {
         });
         return [collection, records];
       }));
-      entries.forEach(function (entry) { data[entry[0]] = entry[1]; });
+      const errors = [];
+      settled.forEach(function (result, index) {
+        const collection = PUBLIC_COLLECTIONS[index];
+        if (result.status === 'fulfilled') data[result.value[0]] = result.value[1];
+        else {
+          errors.push({ collection: collection, message: String(result.reason && result.reason.message || 'Unavailable').slice(0, 180) });
+          console.error('Public collection read failed (' + collection + '):', result.reason && result.reason.message || result.reason);
+        }
+      });
+      // Keep independent homepage sections available when one content collection
+      // has a transient query/schema issue. Fail only when every collection fails.
+      if (!Object.keys(data).length) {
+        return fail(res,503,'Could not load church information from Supabase.');
+      }
+      if (errors.length) data._partialErrors = errors.map(function (item) { return { collection: item.collection }; });
+      res.set('Cache-Control','no-store');
       res.json(data);
     } catch (error) {
       console.error('Public data read failed:',error.message);
