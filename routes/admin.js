@@ -83,6 +83,17 @@ module.exports = function registerAdminRoutes(app, deps) {
   app.get('/api/admin/notifications', requireStorage, requireAdmin, async function(req,res) {
     try {
       const userId=String(req.identity.user.id||'');
+      // Set a per-admin baseline on first visit; existing submissions should not
+      // arrive as a flood of unread notifications when this feature is introduced.
+      const read=await db().from('app_records').select('data').eq('collection','adminNotificationReads').eq('record_id',userId).maybeSingle();
+      if(read.error)throw read.error;
+      const readData=read.data&&read.data.data||{};
+      const baselineAt=readData.baselineAt||new Date().toISOString();
+      const readIds=new Set(Array.isArray(readData.readIds)?readData.readIds:[]);
+      if(!readData.baselineAt){
+        const savedBaseline=await db().from('app_records').upsert({collection:'adminNotificationReads',record_id:userId,data:{readIds:Array.from(readIds),baselineAt:baselineAt},updated_at:new Date().toISOString()},{onConflict:'collection,record_id'});
+        if(savedBaseline.error)throw savedBaseline.error;
+      }
       const sources=[
         {collection:'contactMessages',type:'message',label:'New contact message',section:'messages',roles:['super_admin']},
         {collection:'prayers',type:'prayer',label:'New prayer request',section:'prayers',roles:['super_admin','senior_pastor','junior_pastor']},
@@ -92,18 +103,15 @@ module.exports = function registerAdminRoutes(app, deps) {
       const role=String(req.identity.admin.role||'');
       const available=sources.filter(s=>s.roles.includes(role));
       const rows=await Promise.all(available.map(async s=>{
-        const r=await db().from('app_records').select('record_id,data,created_at').eq('collection',s.collection).order('created_at',{ascending:false}).limit(100);
+        const r=await db().from('app_records').select('record_id,data,created_at').eq('collection',s.collection).gt('created_at',baselineAt).order('created_at',{ascending:false}).limit(100);
         if(r.error)throw r.error;
         return (r.data||[]).map(row=>{
           const d=row.data||{};
           return {id:s.type+':'+String(row.record_id),sourceId:String(row.record_id),type:s.type,title:s.label,
-            message:String(d.subject||d.message||d.request||d.testimony||d.name||d.fullName||d.requesterName||'').replace(/\s+/g,' ').trim().slice(0,180),
+            message:String(d.subject||d.message||d.request||d.testimony||d.name||d.fullName||d.requesterName||'').replace(/\\s+/g,' ').trim().slice(0,180),
             createdAt:d.createdAt||row.created_at||null,section:s.section};
         });
       }));
-      const read=await db().from('app_records').select('data').eq('collection','adminNotificationReads').eq('record_id',userId).maybeSingle();
-      if(read.error)throw read.error;
-      const readIds=new Set(Array.isArray(read.data&&read.data.data&&read.data.data.readIds)?read.data.data.readIds:[]);
       const notifications=rows.flat().sort((a,b)=>String(b.createdAt||'').localeCompare(String(a.createdAt||''))).slice(0,200)
         .map(n=>Object.assign({},n,{read:readIds.has(n.id)}));
       res.set('Cache-Control','no-store, private');
