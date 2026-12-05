@@ -122,6 +122,9 @@ module.exports = function registerPublicRoutes(app, deps) {
     }
   });
 
+
+  app.get('/api/public/giving-settings',requireStorage,async function(req,res){try{const r=await db().from('app_records').select('data').eq('collection','siteSettings').eq('record_id','givingPaymentSettings').maybeSingle();if(r.error)throw r.error;const s=r.data&&r.data.data;res.set('Cache-Control','public, max-age=60, stale-while-revalidate=300');if(!s||s.published!==true)return res.json({published:false,methods:[]});const methods=[];function add(type,label,details){if(details&&details.enabled===true)methods.push({type:type,label:label,details:details});}add('bank','Bank Transfer',s.bank);add('wave','Wave Mobile Money',s.wave);add('international','International Giving',s.international);add('card','Card Payments',s.card);add('paypal','PayPal',s.paypal);res.json({published:methods.length>0,methods:methods});}catch(e){console.error('Public giving settings read failed:',e.message);fail(res,503,'Official payment information is temporarily unavailable.');}});
+
   app.get('/api/public-directory',requireStorage,async function(req,res){
     try {
       const result=await Promise.all([readCollection('members'),readCollection('churchRoles')]);
