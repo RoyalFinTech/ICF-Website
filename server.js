@@ -354,15 +354,22 @@ app.get(['/server.js','/package.json','/package-lock.json','/README.md','/RENDER
 // Keep implementation and deployment-only files out of the public static surface.
 app.use(['/supabase','/scripts','/.github','/.git','/views','/routes'], function (req,res) { res.sendStatus(404); });
 app.use(['/live.html','/camera.html'],function (req,res,next) { res.setHeader('Cache-Control','no-store, no-cache, must-revalidate'); next(); });
-// Serve the approved church PDFs explicitly as inline documents for browser viewing.
-app.get('/membership-statement.pdf',function(req,res,next){
-  res.set({'Content-Type':'application/pdf','Content-Disposition':'inline; filename="ICF-Statement-of-Belief.pdf"','X-Content-Type-Options':'nosniff','Cache-Control':'public, max-age=3600'});
-  res.sendFile(path.join(ROOT,'membership-statement.pdf'),function(error){if(error&&!res.headersSent)next(error);});
-});
-app.get('/workers-manual.pdf',function(req,res,next){
-  res.set({'Content-Type':'application/pdf','Content-Disposition':'inline; filename="ICF-Workers-Manual.pdf"','X-Content-Type-Options':'nosniff','Cache-Control':'public, max-age=3600'});
-  res.sendFile(path.join(ROOT,'workers-manual.pdf'),function(error){if(error&&!res.headersSent)next(error);});
-});
+// Serve the approved church PDFs with reliable inline viewing and explicit attachment downloads.
+function serveChurchPdf(filename, downloadName) {
+  return function(req,res,next) {
+    const disposition = req.query.download === '1' ? 'attachment' : 'inline';
+    res.set({
+      'Content-Type':'application/pdf',
+      'Content-Disposition':disposition+'; filename="'+downloadName+'"',
+      'X-Content-Type-Options':'nosniff',
+      'Accept-Ranges':'bytes',
+      'Cache-Control':'no-store'
+    });
+    res.sendFile(path.join(ROOT,filename),function(error){if(error&&!res.headersSent)next(error);});
+  };
+}
+app.get('/membership-statement.pdf',serveChurchPdf('membership-statement.pdf','ICF-Statement-of-Belief.pdf'));
+app.get('/workers-manual.pdf',serveChurchPdf('workers-manual.pdf','ICF-Workers-Manual.pdf'));
 app.use(express.static(ROOT,{ index:false, dotfiles:'ignore', maxAge:process.env.NODE_ENV === 'production' ? '1h' : 0 }));
 app.use(function (error,req,res,next) {
   if (res.headersSent) return next(error);
