@@ -162,3 +162,14 @@ const worshipStudio = fs.readFileSync(path.join(ROOT, 'js/worship-studio.js'), '
 for (const required of ['window.adminWorshipStudioHTML','navigator.mediaDevices.getUserMedia','window.LivekitClient','recordingEnabled','/admin/broadcast/sessions']) if (!worshipStudio.includes(required)) throw new Error('Worship Studio feature missing: '+required);
 const viewer = fs.readFileSync(path.join(ROOT, 'js/worship-viewer.js'), 'utf8');
 if (!viewer.includes('/api/public/live/token') || !viewer.includes('RoomEvent.TrackSubscribed')) throw new Error('Public LiveKit viewer is missing its secure subscribe flow.');
+
+const givingPage = fs.readFileSync(path.join(ROOT, 'views/pages/giving.html'), 'utf8');
+if (!givingPage.includes('id="page-giving"') ||
+    !givingPage.includes('giving-methods') ||
+    !givingPage.includes('Bank Transfer') ||
+    !givingPage.includes('Wave Mobile Money') ||
+    !givingPage.includes('International Giving') ||
+    !givingPage.includes('Card &amp; PayPal') ||
+    !givingPage.includes('No payment is being collected')) {
+  throw new Error('Giving page must show pending payment channels without enabling unapproved collection.');
+}

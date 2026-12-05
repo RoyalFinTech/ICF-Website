@@ -9,7 +9,7 @@ const royalFinTechLink = 'https://royalfintechwebsite.onrender.com/royal_fintech
 if ((html.split(royalFinTechLink).length - 1) !== 2) throw new Error('Expected clickable RoyalFinTech credits in the public footer and Admin Portal.');
 if (!html.includes('target="_blank" rel="noopener noreferrer"')) throw new Error('RoyalFinTech credit links must open safely in a new tab.');
 if (html !== checkedIn) throw new Error('index.html is stale. Run npm run build:site and commit the generated file.');
-const requiredPages = ['home','about','services','events','prayers','baptisms','contact','login','signup','admin-login','admin-portal','sermons','gallery','announcements','membership','workers','member-profile','church-directory','password-reset','email-confirmed'];
+const requiredPages = ['home','about','services','events','prayers','baptisms','contact','giving','login','signup','admin-login','admin-portal','sermons','gallery','announcements','membership','workers','member-profile','church-directory','password-reset','email-confirmed'];
 for (const page of requiredPages) if (!html.includes('id="page-' + page + '"')) throw new Error('Missing page: ' + page);
 for (const asset of ['favicon.png','css/site.css','js/hero-slider.js','js/splash.js','js/app.js','js/admin-modules.js','js/api-bridge.js','js/ui-repair.js','js/country-data.js','js/nationality-picker.js','js/member-directory.js','js/worship-studio.js','js/worship-viewer.js','live.html','congregation-output.html','camera.html','js/camera-join.js','js/live-status.js','icf-logo-transparent.png','church-worship-service.jpg','church-mummy-prayer.jpg','church-baptism-group.jpg','membership-statement.pdf','workers-manual.pdf']) {
   if (!fs.existsSync(path.join(ROOT, asset))) throw new Error('Missing homepage asset: ' + asset);
@@ -246,3 +246,15 @@ if (!contactFormSource.includes("fetch('/api/public/contactMessages'") || !conta
 if ((publicRouteSource.split("app.get('/api/public/live'").length - 1) !== 1) throw new Error('Public live status must have exactly one authoritative route.');
 if (!publicRouteSource.includes("return res.status(200).json({live:false,session:null})") || !publicRouteSource.includes("if(slug)q=q.eq('slug',slug)")) throw new Error('Public live status must support slug-specific lookup and a clean offline response.');
 process.stdout.write('Homepage validated: ' + requiredPages.length + ' pages, ' + Buffer.byteLength(html, 'utf8') + ' HTML bytes.\n');
+
+const givingPageSource = fs.readFileSync(path.join(ROOT, 'views/pages/giving.html'), 'utf8');
+if (!givingPageSource.includes('id="page-giving"') ||
+    !givingPageSource.includes('Tithes') ||
+    !givingPageSource.includes('Offerings') ||
+    !givingPageSource.includes('Church Building Fund') ||
+    !givingPageSource.includes('Special Projects &amp; Missions') ||
+    !givingPageSource.includes('giving-illustration') ||
+    !givingPageSource.includes('Awaiting official details') ||
+    !givingPageSource.includes('No payment is being collected through this page')) {
+  throw new Error('The public Giving page must include its giving categories, 3D illustrations and safe pending-payment messaging.');
+}
