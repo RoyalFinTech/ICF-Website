@@ -494,9 +494,8 @@ function normalizedLiveKitUrl(){var raw=String(process.env.LIVEKIT_URL||'').trim
     let recoveryRow=null;
     try{
       const requestedRecordingId=String((req.body||{}).recordingId||'').trim();
-      let recordingQuery=db().from('broadcast_recordings').select('*');
+      let recordingQuery=db().from('broadcast_recordings').select('*').eq('broadcast_session_id',req.params.id);
       if(requestedRecordingId)recordingQuery=recordingQuery.eq('id',requestedRecordingId);
-      else recordingQuery=recordingQuery.eq('broadcast_session_id',req.params.id);
       const allowedStatuses=requestedRecordingId?['starting','active','stopping','failed']:['starting','active','stopping'];
       const r=await recordingQuery.in('status',allowedStatuses).order('started_at',{ascending:false}).limit(1).maybeSingle();
       if(r.error)throw r.error;
