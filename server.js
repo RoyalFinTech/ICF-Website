@@ -289,6 +289,7 @@ app.use('/api/admin', function (req, res, next) {
     let action = 'admin.action';
     if (/\/administrators\/?$/.test(route) && req.method === 'POST') action = 'administrator.access.granted';
     else if (/\/administrators\//.test(route) && req.method === 'DELETE') action = 'administrator.access.revoked';
+    else if (/\/giving-settings$/.test(route)) action = 'giving.payment_settings.updated';
     else if (collection === 'members' && req.method === 'PUT') {
       const status = String((req.body || {}).status || '').toLowerCase();
       action = status === 'approved' ? 'member.approved' : (status === 'suspended' ? 'member.suspended' : 'member.updated');
