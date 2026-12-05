@@ -4,7 +4,8 @@ var room=null,stream=null,publishedTrack=null,outputCanvas=null,outputContext=nu
 var paused=false,facing='environment',connecting=false,wakeLock=null,trackName='',retryCount=0,manualDisconnect=false,reconnectTimer=0,reconnectAttempts=0;
 var statusTimer=0,brandingTimer=0,controlsTimer=0,activeSessionId='',sensorReady=false,sensorListenerRegistered=false,sensorLandscape=null,sensorAngle=null,lastFrameAt=0;
 var digitalZoom=1,brightness=1,contrast=1,panX=0,panY=0,hardwareZoomSupported=false,hardwareZoomBase=1,networkQuality='unknown';
-var publishOptions={name:'',videoCodec:'vp8',videoEncoding:{maxBitrate:1800000,maxFramerate:30,priority:'high'},degradationPreference:'maintain-framerate',simulcast:false};
+var publishOptions={name:'',videoCodec:'vp8',videoEncoding:{maxBitrate:2400000,maxFramerate:24,priority:'high'},degradationPreference:'maintain-framerate',simulcast:false};
+function phoneProfile(){var quality=el('phone-stream-quality')&&el('phone-stream-quality').value==='540p'?'540p':'720p';return quality==='540p'?{width:960,height:540,bitrate:1200000,label:'540p data saver'}:{width:1280,height:720,bitrate:2400000,label:'720p balanced'};}
 function el(id){return document.getElementById(id);}
 function status(message,kind){
  var e=el('camera-status'),s=el('live-state');if(e){e.textContent=message||'';e.dataset.visible=message?'true':'false';}
@@ -56,16 +57,16 @@ function drawCameraFrame(timestamp){
  var source=el('phone-preview');if(source&&typeof source.requestVideoFrameCallback==='function'){frameScheduler='video';outputFrame=source.requestVideoFrameCallback(drawCameraFrame);}else{frameScheduler='raf';outputFrame=requestAnimationFrame(drawCameraFrame);}
 }
 function startComposer(){
- stopComposer();outputCanvas=document.createElement('canvas');outputCanvas.width=960;outputCanvas.height=540;
+ stopComposer();var profile=phoneProfile();outputCanvas=document.createElement('canvas');outputCanvas.width=profile.width;outputCanvas.height=profile.height;
  outputContext=outputCanvas.getContext('2d',{alpha:false,desynchronized:true});if(!outputContext)throw new Error('This browser cannot prepare the camera output.');
- outputContext.fillStyle='#071329';outputContext.fillRect(0,0,960,540);
+ outputContext.fillStyle='#071329';outputContext.fillRect(0,0,profile.width,profile.height);
  drawCameraFrame(performance.now());outputStream=outputCanvas.captureStream(24);
  if(!outputStream||!outputStream.getVideoTracks().length)throw new Error('Could not create the camera output on this device.');
 }
 async function publishPhoneOutput(){
  if(!room||!outputStream)return;
  var outgoing=outputStream.getVideoTracks()[0];if(!outgoing)throw new Error('The camera output is unavailable.');
- publishOptions.name=trackName;publishedTrack=new LivekitClient.LocalVideoTrack(outgoing);
+ publishOptions.name=trackName;publishOptions.videoEncoding.maxBitrate=phoneProfile().bitrate;publishOptions.videoEncoding.maxFramerate=24;publishedTrack=new LivekitClient.LocalVideoTrack(outgoing);
  await room.localParticipant.publishTrack(publishedTrack,publishOptions);
 }
 async function keepAwake(){try{if('wakeLock'in navigator)wakeLock=await navigator.wakeLock.request('screen');}catch(_e){}}
@@ -143,12 +144,12 @@ async function connect(){
   await room.connect(credentials.serverUrl,credentials.token);await publishPhoneOutput();
   var settings=stream.getVideoTracks()[0].getSettings?stream.getVideoTracks()[0].getSettings():{},resolution=settings.width&&settings.height?settings.width+'×'+settings.height:'720p mode';
   if(el('flip-phone'))el('flip-phone').disabled=false;if(el('pause-phone'))el('pause-phone').disabled=false;if(el('disconnect-phone'))el('disconnect-phone').disabled=false;
-  if(el('connect-phone')){el('connect-phone').textContent='Connected';el('connect-phone').disabled=true;}
-  if(el('camera-device-status'))el('camera-device-status').textContent='Connected as '+credentials.cameraName+'. Camera source '+resolution+'. Phone preview branding is shown locally; the Worship Studio composes programme graphics into the live output and recording.';
+  if(el('connect-phone')){el('connect-phone').textContent='Connected';el('connect-phone').disabled=true;}if(el('phone-stream-quality'))el('phone-stream-quality').disabled=true;
+  if(el('camera-device-status'))el('camera-device-status').textContent='Connected as '+credentials.cameraName+'. Camera source '+resolution+' · outgoing programme stream '+phoneProfile().label+'. Phone preview branding is shown locally; the Worship Studio composes programme graphics into the live output and recording.';
   reconnectAttempts=0;keepAwake();startBrandingSync();status('Camera connected.','live');
  }catch(e){
   if(e.message==='ICF_WAITING_FOR_LIVE'&&retryCount<45){retryCount++;status('QR link recognised. Waiting for the operator to start the live service…','info');if(el('connect-phone'))el('connect-phone').textContent='Waiting for studio…';setTimeout(function(){if(!room&&!connecting)connect();},2500);}
-  else{var retryable=!!(e&&(e.retryable||e instanceof TypeError||room));if(room){var failedRoom=room;room=null;try{await failedRoom.disconnect();}catch(_e){}publishedTrack=null;}status(e.message,'error');if(el('connect-phone')){el('connect-phone').disabled=false;el('connect-phone').textContent='Try connect again';}if(retryable)scheduleReconnect('Camera connection failed.');}
+  else{var retryable=!!(e&&(e.retryable||e instanceof TypeError||room));if(room){var failedRoom=room;room=null;try{await failedRoom.disconnect();}catch(_e){}publishedTrack=null;}status(e.message,'error');if(el('connect-phone')){el('connect-phone').disabled=false;el('connect-phone').textContent='Try connect again';}if(el('phone-stream-quality'))el('phone-stream-quality').disabled=false;if(retryable)scheduleReconnect('Camera connection failed.');}
  }finally{connecting=false;}
 }
 async function flip(){
@@ -167,7 +168,7 @@ async function disconnect(){
   stopComposer();if(stream){stream.getTracks().forEach(function(t){t.stop();});stream=null;}el('phone-preview').srcObject=null;
   if(brandingTimer)clearInterval(brandingTimer);brandingTimer=0;activeSessionId='';
   ['flip-phone','pause-phone','disconnect-phone'].forEach(function(id){if(el(id))el(id).disabled=true;});
-  el('pause-phone').textContent='Ⅱ';el('connect-phone').disabled=false;el('connect-phone').textContent='Connect camera';paused=false;
+  el('pause-phone').textContent='Ⅱ';el('connect-phone').disabled=false;el('connect-phone').textContent='Connect camera';if(el('phone-stream-quality'))el('phone-stream-quality').disabled=false;paused=false;
   if(wakeLock){try{await wakeLock.release();}catch(_e){}wakeLock=null;}status('Camera disconnected.','info');
  }catch(e){status(e.message,'error');}
 }
