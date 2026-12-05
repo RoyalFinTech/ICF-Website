@@ -108,7 +108,7 @@ module.exports = function registerAdminRoutes(app, deps) {
         return (r.data||[]).map(row=>{
           const d=row.data||{};
           return {id:s.type+':'+String(row.record_id),sourceId:String(row.record_id),type:s.type,title:s.label,
-            message:String(d.subject||d.message||d.request||d.testimony||d.name||d.fullName||d.requesterName||'').replace(/\\s+/g,' ').trim().slice(0,180),
+            message:String(d.subject||d.message||d.request||d.testimony||d.name||d.fullName||d.requesterName||'').replace(/\s+/g,' ').trim().slice(0,180),
             createdAt:d.createdAt||row.created_at||null,section:s.section};
         });
       }));
