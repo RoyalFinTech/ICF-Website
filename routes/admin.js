@@ -78,6 +78,58 @@ module.exports = function registerAdminRoutes(app, deps) {
     return approvedGradients.has(background) ? background : '#071329';
   }
 
+  // Per-administrator notification centre. Notifications are derived from real
+  // submissions; read state is stored per signed-in administrator in app_records.
+  app.get('/api/admin/notifications', requireStorage, requireAdmin, async function(req,res) {
+    try {
+      const userId=String(req.identity.user.id||'');
+      const sources=[
+        {collection:'contactMessages',type:'message',label:'New contact message',section:'messages',roles:['super_admin']},
+        {collection:'prayers',type:'prayer',label:'New prayer request',section:'prayers',roles:['super_admin','senior_pastor','junior_pastor']},
+        {collection:'baptisms',type:'baptism',label:'New baptism booking',section:'baptisms',roles:['super_admin','senior_pastor','junior_pastor']},
+        {collection:'members',type:'member',label:'New member registration',section:'members',roles:['super_admin','senior_pastor','junior_pastor']}
+      ];
+      const role=String(req.identity.admin.role||'');
+      const available=sources.filter(s=>s.roles.includes(role));
+      const rows=await Promise.all(available.map(async s=>{
+        const r=await db().from('app_records').select('record_id,data,created_at').eq('collection',s.collection).order('created_at',{ascending:false}).limit(100);
+        if(r.error)throw r.error;
+        return (r.data||[]).map(row=>{
+          const d=row.data||{};
+          return {id:s.type+':'+String(row.record_id),sourceId:String(row.record_id),type:s.type,title:s.label,
+            message:String(d.subject||d.name||d.fullName||d.requesterName||'').slice(0,180),
+            createdAt:d.createdAt||row.created_at||null,section:s.section};
+        });
+      }));
+      const read=await db().from('app_records').select('data').eq('collection','adminNotificationReads').eq('record_id',userId).maybeSingle();
+      if(read.error)throw read.error;
+      const readIds=new Set(Array.isArray(read.data&&read.data.data&&read.data.data.readIds)?read.data.data.readIds:[]);
+      const notifications=rows.flat().sort((a,b)=>String(b.createdAt||'').localeCompare(String(a.createdAt||''))).slice(0,200)
+        .map(n=>Object.assign({},n,{read:readIds.has(n.id)}));
+      res.set('Cache-Control','no-store, private');
+      res.json({notifications,unreadCount:notifications.filter(n=>!n.read).length});
+    } catch(error) {
+      console.error('Admin notifications read failed:',error.message);
+      fail(res,503,'Could not load notifications.');
+    }
+  });
+  app.post('/api/admin/notifications/read', requireStorage, requireAdmin, async function(req,res) {
+    try {
+      const userId=String(req.identity.user.id||''), id=String((req.body||{}).id||'').slice(0,220);
+      if(!id||! /^(message|prayer|baptism|member):[A-Za-z0-9_-]{1,180}$/.test(id))return fail(res,400,'Invalid notification.');
+      const current=await db().from('app_records').select('data').eq('collection','adminNotificationReads').eq('record_id',userId).maybeSingle();
+      if(current.error)throw current.error;
+      const ids=new Set(Array.isArray(current.data&&current.data.data&&current.data.data.readIds)?current.data.data.readIds:[]);
+      ids.add(id);
+      const saved=await db().from('app_records').upsert({collection:'adminNotificationReads',record_id:userId,data:{readIds:Array.from(ids).slice(-2000)},updated_at:new Date().toISOString()},{onConflict:'collection,record_id'});
+      if(saved.error)throw saved.error;
+      res.json({read:true,id:id});
+    } catch(error) {
+      console.error('Admin notification update failed:',error.message);
+      fail(res,503,'Could not update notification.');
+    }
+  });
+
   app.get('/api/admin/records', requireStorage, requireAdmin, async function (req,res) {
     try {
       const data = {};
