@@ -872,11 +872,14 @@ window.exportChurchRecords = function () {
   '</style></head><body><header><img src="/icf-logo-transparent.png" alt="ICF logo"><div><h1>ICF Gambia</h1><strong>Church Administration · Records Report</strong><div class="muted">International Christian Fellowship – Solution Centre · The Crusaders</div><div class="muted">Mariama Kunda, Kombo North, The Gambia · “It’s All About Jesus.”</div></div><div class="meta muted">GENERATED<br><strong>'+esc(stamp)+'</strong></div></header><div class="report-summary"><strong>'+total+'</strong> records across <strong>'+sections.length+'</strong> collections &nbsp;·&nbsp; Confidential — for authorised church administration only</div>'+(sections.length?sections.join(''):'<p>No church records were available for this report.</p>')+'<footer><span>ICF Gambia · Solution Centre</span><span>Powered by RoyalFinTech · Confidential church administration report</span></footer></body></html>';
   var win=window.open('','_blank');if(!win){toast('Allow pop-ups','Enable pop-ups for this website to prepare the PDF report.','warning');return;}
   win.document.open();win.document.write(doc);win.document.close();
+  var printStarted=false;
   var printWhenReady=function(){
+    if(printStarted||win.closed)return;
+    printStarted=true;
     var images=Array.prototype.slice.call(win.document.images||[]);
     Promise.all(images.map(function(img){if(img.complete)return Promise.resolve();return new Promise(function(resolve){img.onload=img.onerror=resolve;});}))
-      .then(function(){win.focus();win.print();})
-      .catch(function(){win.focus();win.print();});
+      .then(function(){if(!win.closed){win.focus();win.print();}})
+      .catch(function(){if(!win.closed){win.focus();win.print();}});
   };
   win.addEventListener('load',printWhenReady,{once:true});
   win.setTimeout(printWhenReady,1200);
