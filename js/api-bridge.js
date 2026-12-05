@@ -36,7 +36,7 @@
     }
     if (getToken() && !headers.Authorization) headers.Authorization = 'Bearer ' + getToken();
     var controller = typeof AbortController !== 'undefined' && !options.signal ? new AbortController() : null;
-    var timeoutMs = typeof timeoutOverrideMs === 'number' ? timeoutOverrideMs : 15000;
+    var timeoutMs = typeof timeoutOverrideMs === 'number' ? timeoutOverrideMs : (/^\\/admin\\/audit(?:\\?|$)/.test(url) ? 30000 : 15000);
     var timedOut = false;
     var timeoutId = controller ? window.setTimeout(function () { timedOut = true; controller.abort(); }, timeoutMs) : null;
     if (controller) options.signal = controller.signal;
