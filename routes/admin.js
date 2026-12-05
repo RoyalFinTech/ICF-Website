@@ -197,14 +197,25 @@ function normalizedLiveKitUrl(){var raw=String(process.env.LIVEKIT_URL||'').trim
     if(!(total>=32))throw new Error('The archive object is too small to be a valid MP4 file.');
     const {GetObjectCommand}=require('@aws-sdk/client-s3');
     async function readRange(start,end){
+      const expectedLength=end-start+1;
       const response=await storageClient.send(new GetObjectCommand({Bucket:bucket,Key:key,Range:'bytes='+start+'-'+end}));
-      if(response.Body&&typeof response.Body.transformToByteArray==='function')return Buffer.from(await response.Body.transformToByteArray());
-      if(response.Body&&typeof response.Body[Symbol.asyncIterator]==='function'){
+      if(response.ContentLength!==undefined&&Number(response.ContentLength)>1048576)throw new Error('MP4 verification range exceeded its safety limit.');
+      let data;
+      if(response.Body&&typeof response.Body.transformToByteArray==='function'){
+        data=Buffer.from(await response.Body.transformToByteArray());
+      }else if(response.Body&&typeof response.Body[Symbol.asyncIterator]==='function'){
         const chunks=[];let size=0;
-        for await(const chunk of response.Body){const part=Buffer.from(chunk);chunks.push(part);size+=part.length;if(size>1048576)throw new Error('MP4 verification range exceeded its safety limit.');}
-        return Buffer.concat(chunks);
+        for await(const chunk of response.Body){
+          const part=Buffer.from(chunk);size+=part.length;
+          if(size>1048576||size>expectedLength)throw new Error('MP4 verification range exceeded its requested byte limit.');
+          chunks.push(part);
+        }
+        data=Buffer.concat(chunks);
+      }else{
+        data=Buffer.from(response.Body||[]);
       }
-      return Buffer.from(response.Body||[]);
+      if(data.length>1048576||data.length!==expectedLength)throw new Error('The archive storage provider returned an incomplete or oversized MP4 verification range.');
+      return data;
     }
     const sampleSize=Math.min(1048576,total);
     const head=await readRange(0,sampleSize-1);
