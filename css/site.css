@@ -379,8 +379,10 @@ body{
 .pdf-actions a.pdf-btn-ghost,.pdf-actions button.pdf-btn-ghost{border:1px solid var(--border2);color:var(--text-dim);background:transparent}
 .pdf-actions a.pdf-btn-ghost:hover,.pdf-actions button.pdf-btn-ghost:hover{background:rgba(128,128,128,.08);color:var(--text)}
 .pdf-frame-wrap{max-width:1020px;margin:0 auto;padding:8px 20px 70px}
-.pdf-frame{overflow:hidden;min-height:75vh}
-.pdf-frame iframe{width:100%;height:75vh;border:0;display:block;border-radius:var(--radius)}
+.pdf-frame{overflow:visible;min-height:0;background:transparent}
+.pdf-frame iframe{width:100%;height:min(100vh,1100px);min-height:820px;border:0;display:block;border-radius:var(--radius);background:#fff}
+.pdf-frame-wrap .pdf-actions{position:relative;z-index:2}
+@media(max-width:700px){.pdf-frame iframe{height:85vh;min-height:680px}}
 .pdf-fallback{display:none;padding:50px 24px;text-align:center;color:var(--text-dim)}
 .pdf-fallback strong{color:var(--text);display:block;margin-bottom:10px;font-size:15px}
 .pdf-toast{position:fixed;left:50%;bottom:28px;transform:translateX(-50%) translateY(20px);background:var(--navy);color:#fff;padding:10px 20px;border-radius:999px;font-size:13px;opacity:0;pointer-events:none;transition:opacity .25s ease,transform .25s ease;z-index:2000}
