@@ -990,7 +990,7 @@ window.loadAdminAudit=async function(){
   var host=document.getElementById('icf-admin-audit');if(!host)return;
   host.innerHTML='<div class="spinner"></div>';
   try{
-    var result=await window.ICFAdminRequest('/admin/audit?limit=50'),rows=result.entries||[];
+    var result=await window.ICFAdminRequest('/admin/audit?limit=50',{},30000),rows=result.entries||[];
     if(!rows.length){host.innerHTML='<p class="text-dim">No administrator activity has been recorded yet.</p>';return;}
     host.innerHTML='<div class="table-wrap"><table class="admin-table"><thead><tr><th>Date / Time</th><th>Administrator</th><th>Role</th><th>Action</th><th>Area / Record</th></tr></thead><tbody>'+
       rows.map(function(row){
