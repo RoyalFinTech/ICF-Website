@@ -192,6 +192,23 @@ function normalizedLiveKitUrl(){var raw=String(process.env.LIVEKIT_URL||'').trim
     if(!response.ok)throw new Error((body&&body.msg)||('LiveKit Egress '+method+' returned HTTP '+response.status));
     return body;
   }
+  async function verifyMp4Container(storageClient,bucket,key,contentLength) {
+    if(!(Number(contentLength)>=32))throw new Error('The archive object is too small to be a valid MP4 file.');
+    const {GetObjectCommand}=require('@aws-sdk/client-s3');
+    const response=await storageClient.send(new GetObjectCommand({Bucket:bucket,Key:key,Range:'bytes=0-31'}));
+    let bytes;
+    if(response.Body&&typeof response.Body.transformToByteArray==='function')bytes=await response.Body.transformToByteArray();
+    else if(response.Body&&typeof response.Body[Symbol.asyncIterator]==='function'){
+      const chunks=[];let total=0;
+      for await(const chunk of response.Body){const part=Buffer.from(chunk);chunks.push(part);total+=part.length;if(total>=64)break;}
+      bytes=Buffer.concat(chunks);
+    }else bytes=Buffer.from(response.Body||[]);
+    const header=Buffer.from(bytes);
+    if(header.length<12||header.toString('ascii',4,8)!=='ftyp')throw new Error('The uploaded object does not have a valid MP4 file signature (ftyp). It will not be marked completed.');
+    const boxSize=header.readUInt32BE(0);
+    if(boxSize<16||boxSize>Number(contentLength))throw new Error('The uploaded MP4 has an invalid file-type box header.');
+    return {verified:true,majorBrand:bytes.toString('ascii',8,12),contentLength:Number(contentLength)};
+  }
   async function waitForEgressCompletion(egressId, timeoutMs) {
     const deadline=Date.now()+(timeoutMs||25000);
     while(Date.now()<deadline){
@@ -431,6 +448,7 @@ function normalizedLiveKitUrl(){var raw=String(process.env.LIVEKIT_URL||'').trim
       const archiveBucket=found.data.storage_bucket||b2.bucket;
       const objectHead=await client.send(new HeadObjectCommand({Bucket:archiveBucket,Key:found.data.storage_path}));
       if(!(Number(objectHead.ContentLength)>0))return fail(res,409,'The archive object is empty or incomplete. Use Check / recover MP4 before downloading.');
+      await verifyMp4Container(client,archiveBucket,found.data.storage_path,objectHead.ContentLength);
       const filename=String(found.data.storage_path.split('/').pop()||'icf-service.mp4').replace(/[^a-zA-Z0-9._-]/g,'_');
       const command=new GetObjectCommand({Bucket:archiveBucket,Key:found.data.storage_path,ResponseContentType:found.data.mime_type||'video/mp4',ResponseContentDisposition:'attachment; filename="'+filename+'"'});
       const url=await getSignedUrl(client,command,{expiresIn:3600});
@@ -538,6 +556,7 @@ function normalizedLiveKitUrl(){var raw=String(process.env.LIVEKIT_URL||'').trim
         catch(storageError){lastStorageError=storageError;if(attempt<3)await new Promise(function(resolve){setTimeout(resolve,1500);});}
       }
       if(!head||!(Number(head.ContentLength)>0))throw new Error('LiveKit finished, but the MP4 is missing, empty or not yet verifiable in private storage: '+String(lastStorageError&&lastStorageError.message||'object not found'));
+      const mp4Verification=await verifyMp4Container(storageClient,archiveBucket,row.storage_path,head.ContentLength);
       const completedAt=new Date();
       // LiveKit may omit file_results for a completed Web Egress. Prefer its
       // media duration when present; otherwise use the persisted recording
@@ -553,7 +572,7 @@ function normalizedLiveKitUrl(){var raw=String(process.env.LIVEKIT_URL||'').trim
       const sessionStatus=await db().from('broadcast_sessions').update({recording_status:'cloud_saved',updated_at:new Date().toISOString()}).eq('id',row.broadcast_session_id);
       if(sessionStatus.error)throw sessionStatus.error;
       res.set('Cache-Control','no-store');
-      res.json({stopped:true,recording:updated.data,egressStatus:info.status,storageVerified:true,fileMetadataAvailable:!!file});
+      res.json({stopped:true,recording:updated.data,egressStatus:info.status,storageVerified:true,mp4ContainerVerified:mp4Verification.verified,mp4MajorBrand:mp4Verification.majorBrand,fileMetadataAvailable:!!file});
     }catch(e){
       const failureMessage=String(e&&e.message||'Cloud recording finalization failed').slice(0,500),terminalEgressFailure=/EGRESS_(FAILED|ABORTED|LIMIT_REACHED)/i.test(failureMessage),updatedAt=new Date().toISOString();
       try{
