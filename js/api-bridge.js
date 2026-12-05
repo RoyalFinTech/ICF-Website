@@ -225,10 +225,10 @@
     refreshViews(refreshAdmin === true);
   }
   function loadPublic() {
-    return request('/public-data',null,4500).catch(function (firstError) {
+    return request('/public-data',null,15000).catch(function (firstError) {
       console.warn('Public data request did not complete; retrying once:',firstError.message);
       return new Promise(function (resolve) { window.setTimeout(resolve,400); })
-        .then(function () { return request('/public-data',null,4500); });
+        .then(function () { return request('/public-data',null,15000); });
     }).then(function (data) {
       hydrate(data,false);
       window.dispatchEvent(new CustomEvent('icf:data-ready',{detail:{ok:true}}));
