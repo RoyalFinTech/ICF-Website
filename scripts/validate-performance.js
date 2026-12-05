@@ -51,6 +51,13 @@ for (const route of [
   "app.put('/api/admin/records/:collection'",
   "app.post('/api/admin/uploads'"
 ]) if (!apiRoutes.admin.includes(route)) throw new Error('Missing protected admin API route: ' + route);
+const publicDataRoute = apiRoutes.public.slice(apiRoutes.public.indexOf("app.get('/api/public-data'"), apiRoutes.public.indexOf("app.get('/api/public/giving-settings'"));
+if (!publicDataRoute.includes('Promise.allSettled(PUBLIC_COLLECTIONS.map') ||
+    !publicDataRoute.includes("data._partialErrors") ||
+    !publicDataRoute.includes("if (!Object.keys(data).length)")) {
+  throw new Error('Homepage public data must tolerate an isolated collection failure while failing when all collections are unavailable.');
+}
+
 for (const route of [
   "app.get('/api/public-data'",
   "app.post('/api/public/:collection'"
