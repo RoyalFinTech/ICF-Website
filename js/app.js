@@ -1057,6 +1057,7 @@ function navigate(page){
 function renderPage(page){
   switch(page){
     case 'home':renderHome();renderLivestreamWidget();break;
+    case 'giving':if(window.loadPublicGivingSettings)window.loadPublicGivingSettings();break;
     case 'prayers':renderPrayers();break;
     case 'baptisms':renderBaptisms();break;
     case 'events':renderEvents();break;
@@ -1264,7 +1265,7 @@ function adminLogout(){
 
 /* ── Admin Portal ── */
 let adminSection='dashboard';
-const ADMIN_SECTION_ACCESS={dashboard:['super_admin','senior_pastor','junior_pastor','media_admin','worship_admin'],members:['super_admin','senior_pastor','junior_pastor'],prayers:['super_admin','senior_pastor','junior_pastor'],baptisms:['super_admin','senior_pastor','junior_pastor'],events:['super_admin','senior_pastor','junior_pastor'],sermons:['super_admin','senior_pastor','media_admin'],announcements:['super_admin','senior_pastor','media_admin'],media:['super_admin','media_admin'],livestream:['super_admin','media_admin','worship_admin'],administrators:['super_admin'],messages:['super_admin'],nationality:['super_admin'],language:['super_admin'],'theme-slider':['super_admin'],newsletter:['super_admin'],analytics:['super_admin'],settings:['super_admin']};
+const ADMIN_SECTION_ACCESS={dashboard:['super_admin','senior_pastor','junior_pastor','media_admin','worship_admin'],members:['super_admin','senior_pastor','junior_pastor'],prayers:['super_admin','senior_pastor','junior_pastor'],baptisms:['super_admin','senior_pastor','junior_pastor'],events:['super_admin','senior_pastor','junior_pastor'],sermons:['super_admin','senior_pastor','media_admin'],announcements:['super_admin','senior_pastor','media_admin'],media:['super_admin','media_admin'],livestream:['super_admin','media_admin','worship_admin'],administrators:['super_admin'],messages:['super_admin'],nationality:['super_admin'],language:['super_admin'],'theme-slider':['super_admin'],newsletter:['super_admin'],analytics:['super_admin'],settings:['super_admin'],giving:['super_admin']};
 function adminCanOpenSection(section){const u=JSON.parse(_store.getItem('icf_admin_user')||'{}');return (ADMIN_SECTION_ACCESS[section]||[]).includes(String(u.role||''));}
 function renderAdminPortal(){const u=JSON.parse(_store.getItem('icf_admin_user')||'{}');const el=document.getElementById('admin-user-name');if(el)el.textContent=(u.name||'Admin')+' · '+String(u.role||'').replace(/_/g,' ');document.querySelectorAll('.sidebar-item[data-section]').forEach(function(item){item.style.display=adminCanOpenSection(item.dataset.section)?'':'none';});if(!adminCanOpenSection(adminSection))adminSection='dashboard';renderAdminSection(adminSection);}
 function setAdminSection(s){if(!adminCanOpenSection(s)){toast('Access restricted','Your administrator role does not include this section.','error');return;}adminSection=s;document.querySelectorAll('.sidebar-item').forEach(el=>el.classList.toggle('active',el.dataset.section===s));renderAdminSection(s);}
@@ -1288,6 +1289,7 @@ function renderAdminSection(s){
     case 'language':c.innerHTML=adminLanguageHTML();break;
     case 'settings':c.innerHTML=adminSettingsHTML();break;
     case 'administrators':c.innerHTML=adminAdministratorsHTML();if(window.loadAdminAdministrators)window.loadAdminAdministrators();break;
+    case 'giving':c.innerHTML=adminGivingSettingsHTML();if(window.loadAdminGivingSettings)window.loadAdminGivingSettings();break;
     default:c.innerHTML='<div class="empty-state"><h3>Section unavailable</h3><p>This section is not assigned to your administrator role.</p></div>';break;
   }
 }
