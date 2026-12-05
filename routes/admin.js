@@ -12,7 +12,7 @@ module.exports = function registerAdminRoutes(app, deps) {
   function givingText(value,max){return String(value||'').trim().slice(0,max);}
   function normalizeGivingSettings(input){
     const s=input&&typeof input==='object'?input:{},b=s.bank||{},w=s.wave||{},i=s.international||{},c=s.card||{},p=s.paypal||{};
-    function httpsUrl(value){const raw=givingText(value,500);if(!raw)return '';try{const u=new URL(raw);return u.protocol==='https:'&&u.hostname?u.toString():null;}catch(_){return null;}}
+    function httpsUrl(value){const raw=givingText(value,500);if(!raw)return '';try{const u=new URL(raw);return u.protocol==='https:'&&u.hostname&&!u.username&&!u.password?u.toString():null;}catch(_){return null;}}
     const out={id:'givingPaymentSettings',published:s.published===true,bank:{enabled:b.enabled===true,bankName:givingText(b.bankName,120),accountName:givingText(b.accountName,120),accountNumber:givingText(b.accountNumber,80),branch:givingText(b.branch,120),swift:givingText(b.swift,40),currency:givingText(b.currency||'GMD',3).toUpperCase(),instructions:givingText(b.instructions,600)},wave:{enabled:w.enabled===true,accountName:givingText(w.accountName,120),phone:givingText(w.phone,40)},international:{enabled:i.enabled===true,instructions:givingText(i.instructions,1000)},card:{enabled:c.enabled===true,checkoutUrl:httpsUrl(c.checkoutUrl)},paypal:{enabled:p.enabled===true,checkoutUrl:httpsUrl(p.checkoutUrl)}};
     if(out.card.checkoutUrl===null||out.paypal.checkoutUrl===null)throw new Error('Card and PayPal links must use a valid HTTPS URL.');
     if(!/^[A-Z]{3}$/.test(out.bank.currency))throw new Error('Enter a valid three-letter bank currency code.');
