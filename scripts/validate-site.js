@@ -67,7 +67,7 @@ const stylesSource = fs.readFileSync(path.join(ROOT, 'css/site.css'), 'utf8');
 if (!worshipStudioSource.includes('ws-program-iframe') || !worshipStudioSource.includes('ws-monitor-pair') || !stylesSource.includes('.ws-monitor-pair')) throw new Error('Operator preview and live programme monitor are incomplete.');
 if (!broadcastRoutesSource.includes("/api/admin/broadcast/monitor-token") || !broadcastRoutesSource.includes("'icf-monitor-'" ) || !worshipViewerSource.includes("endpoint='/api/admin/broadcast/monitor-token'")) throw new Error('Private operator programme monitor must use an authenticated subscribe-only token.');
 const livePlayerSource = livePage;
-const phoneOrientationFeatures = ['screen.orientation','orientationchange','captureStream(24)','currentAngle','deviceorientation','videoEncoding:{maxBitrate:1600000'];
+const phoneOrientationFeatures = ['screen.orientation','orientationchange','captureStream(24)','currentAngle','deviceorientation',"bitrate:1600000,label:'720p balanced'"];
 if (!cameraClientSource.includes("bitrate:850000,label:'540p data saver'") || !cameraClientSource.includes("ctx.filter='brightness('+brightness+') contrast('+contrast+')'")) throw new Error('Phone camera must use bandwidth-conscious 720p/540p profiles and skip unnecessary canvas filtering.');
 if (!worshipViewerSource.includes('adaptiveStream:!recordingMode')) throw new Error('Live viewers must adapt subscription quality while the recording path remains full quality.');
 if (phoneOrientationFeatures.some(function (feature) { return !cameraClientSource.includes(feature); })) throw new Error('Phone camera landscape compositor or HD publish settings are incomplete.');
