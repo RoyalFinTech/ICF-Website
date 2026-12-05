@@ -5,7 +5,7 @@ var paused=false,facing='environment',connecting=false,wakeLock=null,trackName='
 var statusTimer=0,brandingTimer=0,controlsTimer=0,activeSessionId='',sensorReady=false,sensorListenerRegistered=false,sensorLandscape=null,sensorAngle=null,lastFrameAt=0;
 var digitalZoom=1,brightness=1,contrast=1,panX=0,panY=0,hardwareZoomSupported=false,hardwareZoomBase=1,networkQuality='unknown';
 var publishOptions={name:'',videoCodec:'vp8',videoEncoding:{maxBitrate:2400000,maxFramerate:24,priority:'high'},degradationPreference:'maintain-framerate',simulcast:false};
-function phoneProfile(){var quality=el('phone-stream-quality')&&el('phone-stream-quality').value==='540p'?'540p':'720p';return quality==='540p'?{width:960,height:540,bitrate:1200000,label:'540p data saver'}:{width:1280,height:720,bitrate:2400000,label:'720p balanced'};}
+function phoneProfile(){var quality=el('phone-stream-quality')&&el('phone-stream-quality').value==='540p'?'540p':'720p';return quality==='540p'?{width:960,height:540,bitrate:850000,label:'540p data saver'}:{width:1280,height:720,bitrate:1600000,label:'720p balanced'};}
 function el(id){return document.getElementById(id);}
 function status(message,kind){
  var e=el('camera-status'),s=el('live-state');if(e){e.textContent=message||'';e.dataset.visible=message?'true':'false';}
@@ -48,10 +48,10 @@ function drawCameraFrame(timestamp){
    var rotated=rotation===90||rotation===-90,effectiveW=rotated?h:w,effectiveH=rotated?w:h;
    var scale=Math.max(W/effectiveW,H/effectiveH);
    ctx.save();ctx.fillStyle='#071329';ctx.fillRect(0,0,W,H);ctx.translate(W/2+panX*W*.12,H/2+panY*H*.12);if(rotation)ctx.rotate(rotation*Math.PI/180);
-   if('filter'in ctx)ctx.filter='brightness('+brightness+') contrast('+contrast+')';
+   if('filter'in ctx&&(brightness!==1||contrast!==1))ctx.filter='brightness('+brightness+') contrast('+contrast+')';
    ctx.scale(digitalZoom,digitalZoom);
    ctx.drawImage(video,-w*scale/2,-h*scale/2,w*scale,h*scale);
-   ctx.restore();if('filter'in ctx)ctx.filter='none';
+   ctx.restore();if('filter'in ctx&&(brightness!==1||contrast!==1))ctx.filter='none';
   }
  }
  var source=el('phone-preview');if(source&&typeof source.requestVideoFrameCallback==='function'){frameScheduler='video';outputFrame=source.requestVideoFrameCallback(drawCameraFrame);}else{frameScheduler='raf';outputFrame=requestAnimationFrame(drawCameraFrame);}
