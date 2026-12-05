@@ -149,6 +149,7 @@ if (!countryAppSource.includes('window.ICFCountryData.getAll()') || !countryAppS
 const studioSource = fs.readFileSync(path.join(ROOT, 'js/worship-studio.js'), 'utf8');
 const viewerSource = fs.readFileSync(path.join(ROOT, 'js/worship-viewer.js'), 'utf8');
 const adminSource = fs.readFileSync(path.join(ROOT, 'routes/admin.js'), 'utf8');
+if (!adminSource.includes("await_start_signal:true") || !viewerSource.includes("recordingMode=new URLSearchParams(location.search).get('recording')==='1'") || !viewerSource.includes("console.log('START_RECORDING')") || !viewerSource.includes('markRecordingVideoReady(el)')) throw new Error('Cloud Web Egress must wait for the programme page to attach and receive a video frame before recording begins.');
 if (!adminSource.includes(".select('*').eq('broadcast_session_id',req.params.id)") || !adminSource.includes("if(requestedRecordingId)recordingQuery=recordingQuery.eq('id',requestedRecordingId)")) throw new Error('Cloud recording recovery must scope any requested recording ID to the broadcast session in the route URL.');
 const archiveStudioSource = fs.readFileSync(path.join(ROOT, 'js/worship-studio.js'), 'utf8');
 if (!archiveStudioSource.includes('data-cloud-session=') || !archiveStudioSource.includes("encodeURIComponent(retry.dataset.cloudSession)") || archiveStudioSource.includes("sessions/archive-recovery/recording/stop")) throw new Error('Cloud archive recovery must submit the real owning broadcast session ID with the selected recording ID.');

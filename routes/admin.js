@@ -472,6 +472,7 @@ function normalizedLiveKitUrl(){var raw=String(process.env.LIVEKIT_URL||'').trim
       row=inserted.data;
       const egress=await callLiveKitEgress('StartWebEgress',{
         url:publicUrl.toString(),
+        await_start_signal:true,
         file_outputs:[{file_type:1,filepath:objectPath,s3:b2}],
         preset:0
       });
