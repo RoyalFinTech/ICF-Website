@@ -379,6 +379,10 @@ body{
 .pdf-actions a.pdf-btn-ghost,.pdf-actions button.pdf-btn-ghost{border:1px solid var(--border2);color:var(--text-dim);background:transparent}
 .pdf-actions a.pdf-btn-ghost:hover,.pdf-actions button.pdf-btn-ghost:hover{background:rgba(128,128,128,.08);color:var(--text)}
 .pdf-frame-wrap{max-width:1020px;margin:0 auto;padding:8px 20px 70px}
+.pdf-loading{display:flex;align-items:center;justify-content:center;gap:12px;padding:18px 20px;margin:8px 0 12px;border:1px solid var(--border);border-radius:14px;background:var(--surface,rgba(255,255,255,.06));color:var(--text-dim);font-size:14px;text-align:center}
+.pdf-loading-spinner{width:18px;height:18px;flex:0 0 18px;border:2px solid currentColor;border-right-color:transparent;border-radius:50%;animation:pdf-spin .8s linear infinite}
+@keyframes pdf-spin{to{transform:rotate(360deg)}}
+.pdf-frame-wrap.pdf-loaded .pdf-loading{display:none}
 .pdf-frame{overflow:visible;min-height:0;background:transparent}
 .pdf-frame iframe{width:100%;height:min(100vh,1100px);min-height:820px;border:0;display:block;border-radius:var(--radius);background:#fff}
 .pdf-frame-wrap .pdf-actions{position:relative;z-index:2}
