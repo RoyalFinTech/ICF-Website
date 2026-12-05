@@ -203,8 +203,9 @@ function normalizedLiveKitUrl(){var raw=String(process.env.LIVEKIT_URL||'').trim
       for await(const chunk of response.Body){const part=Buffer.from(chunk);chunks.push(part);total+=part.length;if(total>=64)break;}
       bytes=Buffer.concat(chunks);
     }else bytes=Buffer.from(response.Body||[]);
-    if(bytes.length<12||bytes.toString('ascii',4,8)!=='ftyp')throw new Error('The uploaded object does not have a valid MP4 file signature (ftyp). It will not be marked completed.');
-    const boxSize=bytes.readUInt32BE(0);
+    const header=Buffer.from(bytes);
+    if(header.length<12||header.toString('ascii',4,8)!=='ftyp')throw new Error('The uploaded object does not have a valid MP4 file signature (ftyp). It will not be marked completed.');
+    const boxSize=header.readUInt32BE(0);
     if(boxSize<16||boxSize>Number(contentLength))throw new Error('The uploaded MP4 has an invalid file-type box header.');
     return {verified:true,majorBrand:bytes.toString('ascii',8,12),contentLength:Number(contentLength)};
   }
