@@ -1258,3 +1258,19 @@ body.icf-admin-active #main { padding-top:0; }
 /* Super Admin giving configuration and approved public payment details */
 .giving-admin{max-width:900px}.giving-admin-alert{display:grid;gap:5px;padding:14px 16px;margin:16px 0 20px;border:1px solid rgba(201,162,39,.35);border-left:4px solid var(--gold);border-radius:10px;background:rgba(201,162,39,.08);color:var(--text-dim);font-size:12px;line-height:1.6}.giving-admin-alert strong{color:var(--text)}.giving-admin-card{margin:0 0 14px}.giving-admin-card .card-header{display:flex;align-items:center;justify-content:space-between;gap:14px;flex-wrap:wrap}.giving-admin-toggle{display:inline-flex;align-items:center;gap:8px;color:var(--text-dim);font-size:11px;font-weight:700;cursor:pointer}.giving-admin-toggle input{width:17px;height:17px;accent-color:var(--gold)}.giving-admin-publish{margin-top:22px;padding:18px;border:1px solid rgba(201,162,39,.38);border-radius:14px;background:var(--bg-card)}.giving-admin-publish-head{display:flex;align-items:center;justify-content:space-between;gap:14px;flex-wrap:wrap}.giving-admin-publish-head p{margin:5px 0 0;font-size:12px}.giving-admin-actions{display:flex;gap:9px;flex-wrap:wrap;margin:17px 0 12px}.giving-admin-publish #give-admin-status{margin:0}.giving-method-published{align-items:flex-start}.giving-public-method-body{display:grid;gap:6px;min-width:0;flex:1}.giving-public-detail{display:flex;gap:8px;flex-wrap:wrap;color:var(--text-dim);font-size:11.5px;line-height:1.55;overflow-wrap:anywhere}.giving-public-detail strong{color:var(--text);min-width:95px}.giving-public-detail span{overflow-wrap:anywhere}.giving-public-method-body>a{color:var(--gold);font-size:12px;font-weight:700;text-decoration:underline;text-underline-offset:3px}.giving-copy-button{justify-self:start;margin-top:3px}.giving-published-pill{border-color:rgba(22,163,74,.4)!important;background:rgba(22,163,74,.1)!important}.giving-published-pill:before{content:"";width:8px;height:8px;border-radius:50%;background:#16a34a}
 @media(max-width:650px){.giving-admin-actions>*{width:100%;justify-content:center}.giving-public-detail{display:grid;gap:2px}.giving-public-detail strong{min-width:0}}
+
+/* Public notification centre */
+.nav-auth-actions{position:relative}
+.icf-public-notification-bell{position:relative;min-width:38px;padding:7px 9px!important;line-height:1}
+#icf-public-notification-count{position:absolute;top:-5px;right:-5px;min-width:17px;height:17px;padding:0 4px;align-items:center;justify-content:center;border-radius:20px;background:#dc2626;color:#fff;font-size:10px;font-weight:800}
+.icf-public-notification-panel{position:absolute;z-index:1300;right:16px;top:116px;width:min(390px,calc(100vw - 28px));max-height:65vh;overflow:auto;background:var(--bg-card,#111827);color:var(--text,#fff);border:1px solid var(--border2,#334155);border-radius:14px;box-shadow:0 18px 50px rgba(0,0,0,.28);padding:12px}
+.icf-public-notification-panel[hidden]{display:none}
+.icf-public-notification-head{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:3px 3px 10px;border-bottom:1px solid var(--border2,#334155);margin-bottom:8px}
+.icf-public-notification-head button{border:0;background:transparent;color:inherit;font-size:22px;cursor:pointer}
+.icf-public-update-item{display:block;width:100%;text-align:left;padding:10px;border:0;border-radius:9px;background:transparent;color:inherit;cursor:pointer}
+.icf-public-update-item:hover{background:rgba(212,175,55,.10)}
+.icf-public-update-item strong,.icf-public-update-item span,.icf-public-update-item small{display:block}
+.icf-public-update-item span{font-size:12px;opacity:.78;margin-top:4px;overflow-wrap:anywhere}
+.icf-public-update-item small{font-size:10px;opacity:.58;margin-top:5px}
+.icf-public-updates-empty{padding:12px;font-size:13px;opacity:.7}
+@media(max-width:600px){.icf-public-notification-panel{top:108px;right:10px;width:calc(100vw - 20px)}}
