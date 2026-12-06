@@ -4,6 +4,15 @@
   <button type="button" class="admin-menu-toggle" id="admin-menu-toggle" aria-label="Open administration menu" aria-controls="admin-sidebar" aria-expanded="false"><span></span><span></span><span></span></button>
   <div class="admin-topbar-title"><strong>ICF Gambia</strong><span>Church Administration</span></div>
   <div class="admin-topbar-actions">
+    <div class="icf-admin-notification-wrap">
+      <button type="button" class="admin-topbar-btn icf-notification-bell" id="icf-notification-bell" onclick="toggleIcfNotificationPanel()" aria-label="Notifications" aria-controls="icf-notification-panel" aria-expanded="false" title="Notifications">
+        <span aria-hidden="true">🔔</span><span class="icf-notification-count" id="icf-notification-count" style="display:none">0</span>
+      </button>
+      <section class="icf-notification-panel" id="icf-notification-panel" aria-label="Admin notifications" style="display:none">
+        <div class="icf-notification-panel-head"><strong>Notifications</strong><span>New requests and website activity</span></div>
+        <div class="icf-notification-list" id="icf-notification-list" aria-live="polite"><div class="text-sm text-dim">Loading notifications…</div></div>
+      </section>
+    </div>
     <button type="button" class="admin-topbar-btn" id="admin-theme-btn" title="Toggle dark or light theme" aria-label="Toggle theme">☀️</button>
     <button type="button" class="admin-topbar-btn no-print" onclick="window.print()" title="Print this page">🖨️</button>
     <button type="button" class="admin-topbar-btn no-print" onclick="exportChurchRecords()" title="Export church records as PDF" aria-label="Export church records as PDF">⬇️</button>
