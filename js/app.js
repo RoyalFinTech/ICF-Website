@@ -1662,3 +1662,38 @@ document.addEventListener('DOMContentLoaded',()=>{
   });
   window.dispatchEvent(new Event('icf:app-ready'));
 },{once:true});
+
+
+/* Public church updates: only published announcements and public media are exposed. */
+(function(){
+  'use strict';
+  var bellId='icf-public-notification-bell',panelId='icf-public-notification-panel',listId='icf-public-notification-list',countId='icf-public-notification-count';
+  var storageKey='icf_public_updates_seen_v1',known=[],ready=false;
+  function readSeen(){try{return JSON.parse(localStorage.getItem(storageKey)||'[]')}catch(_){return[]}}
+  function records(){var a=DB.get('announcements',[]),m=DB.get('media',[]);return (Array.isArray(a)?a:[]).filter(function(x){return x&&x.id}).map(function(x){return{id:'announcement:'+x.id,type:'announcement',title:x.title||'Church announcement',date:x.createdAt||'',summary:x.content||'',page:'announcements'}}).concat((Array.isArray(m)?m:[]).filter(function(x){return x&&x.id&&x.url}).map(function(x){return{id:'media:'+x.id,type:'media',title:x.title||'New church media',date:x.createdAt||'',summary:x.description||x.category||'New media has been shared by ICF',page:'gallery'}})).sort(function(a,b){return String(b.date).localeCompare(String(a.date))}).slice(0,30)}
+  function escapeText(v){return String(v==null?'':v).replace(/[&<>"']/g,function(c){return{'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]})}
+  function paint(){
+    var bell=document.getElementById(bellId),badge=document.getElementById(countId),list=document.getElementById(listId);if(!bell||!badge||!list)return;
+    var items=records(),seen=readSeen(),unread=items.filter(function(x){return seen.indexOf(x.id)<0});
+    badge.textContent=unread.length>9?'9+':String(unread.length);badge.style.display=unread.length?'inline-flex':'none';
+    if(!items.length){list.innerHTML='<p class="icf-public-updates-empty">There are no new public updates yet.</p>';return}
+    list.innerHTML=items.slice(0,12).map(function(x){return '<button type="button" class="icf-public-update-item" data-update-page="'+x.page+'" data-update-id="'+escapeText(x.id)+'"><strong>'+escapeText(x.title)+'</strong><span>'+escapeText(x.summary).slice(0,150)+'</span><small>'+(x.type==='announcement'?'📢 Announcement':'📷 Media update')+(x.date?' · '+escapeText(x.date):'')+'</small></button>'}).join('');
+  }
+  function toggle(){
+    var panel=document.getElementById(panelId),bell=document.getElementById(bellId);if(!panel||!bell)return;
+    var opening=panel.hidden;panel.hidden=!opening;bell.setAttribute('aria-expanded',opening?'true':'false');
+    if(opening){var items=records();try{localStorage.setItem(storageKey,JSON.stringify(items.map(function(x){return x.id})))}catch(_){}paint()}
+  }
+  document.addEventListener('click',function(e){
+    var bell=e.target.closest('#'+bellId);if(bell){toggle();return}
+    if(e.target.closest('#icf-public-notification-close')){var p=document.getElementById(panelId);if(p)p.hidden=true;var b=document.getElementById(bellId);if(b)b.setAttribute('aria-expanded','false');return}
+    var item=e.target.closest('.icf-public-update-item');if(item){var p=document.getElementById(panelId);if(p)p.hidden=true;var b=document.getElementById(bellId);if(b)b.setAttribute('aria-expanded','false');if(typeof navigate==='function')navigate(item.dataset.updatePage);return}
+    var panel=document.getElementById(panelId);if(panel&&!panel.hidden&&!panel.contains(e.target)){panel.hidden=true;var b=document.getElementById(bellId);if(b)b.setAttribute('aria-expanded','false')}
+  });
+  function refresh(){var now=records().map(function(x){return x.id});if(!ready){try{localStorage.setItem(storageKey,JSON.stringify(now))}catch(_){}ready=true}paint()}
+  window.addEventListener('icf:data-ready',refresh);
+  window.addEventListener('icf:page-changed',paint);
+  document.addEventListener('visibilitychange',function(){if(!document.hidden)paint()});
+  window.setInterval(paint,60000);
+  if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',paint,{once:true});else paint();
+})();
