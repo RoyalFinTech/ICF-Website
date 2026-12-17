@@ -641,7 +641,6 @@ window.submitPrayerForm = function () {
       .catch(function (error) { if (typeof toast === 'function') toast('Upload failed',error.message || 'Please try again.','error'); });
   };
   function watchAdminForms() {
-    addUploadInput('med-url','med-file-upload','Upload a photo or media file','image/*,application/pdf,audio/*,video/*');
     addUploadInput('serm-video','serm-video-upload','Upload video (optional)','video/*');
     addUploadInput('serm-audio','serm-audio-upload','Upload audio (optional)','audio/*');
     addUploadInput('serm-pdf','serm-pdf-upload','Upload PDF (optional)','application/pdf');
