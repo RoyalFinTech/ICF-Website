@@ -115,9 +115,10 @@ function adminMediaHTML(){
           '<div class="form-group"><label class="form-label">Title *</label><input class="form-input" id="med-title" maxlength="160" placeholder="Image or video title"/></div>'+
           '<div class="form-group"><label class="form-label">Category</label><select class="form-select" id="med-cat"><option value="Worship">Worship</option><option value="Events">Events</option><option value="Community">Community</option><option value="Youth">Youth</option><option value="Other">Other</option></select></div>'+
         '</div>'+
-        '<div class="form-group"><label class="form-label">Choose image file <span>(JPEG, PNG or WebP · up to 15 MB)</span></label><input class="form-input" id="med-file" type="file" accept="image/jpeg,image/png,image/webp"/></div>'+
-        '<div class="form-group"><label class="form-label">Or media URL <span>(HTTPS image or video link)</span></label><input class="form-input" id="med-url" type="url" placeholder="https://..."/></div>'+
-        '<div class="form-group"><label class="form-label">Type</label><select class="form-select" id="med-type"><option value="image">🖼️ Image</option><option value="video">🎥 Video link</option></select></div>'+
+        '<div class="form-group"><label class="form-label">Library section</label><select class="form-select" id="med-library-type"><option value="gallery">📷 Media Gallery — Photos</option><option value="church-video">🎥 Church Videos</option><option value="document">📄 Documents &amp; Handbooks</option><option value="worship-broadcast">🎙️ Worship &amp; Broadcast</option></select></div>'+
+        '<div class="form-group"><label class="form-label">Choose file <span>(Images, MP4/WebM video, PDF or audio · up to 15 MB)</span></label><input class="form-input" id="med-file" type="file" accept="image/jpeg,image/png,image/webp,video/mp4,video/webm,application/pdf,audio/mpeg,audio/mp4,audio/wav,audio/ogg,audio/webm"/></div>'+
+        '<div class="form-group"><label class="form-label">Or media URL <span>(HTTPS link)</span></label><input class="form-input" id="med-url" type="url" placeholder="https://..."/></div>'+
+        '<div class="form-group"><label class="form-label">Media format</label><select class="form-select" id="med-type"><option value="image">🖼️ Image</option><option value="video">🎥 Video</option><option value="document">📄 PDF / Document</option><option value="audio">🎵 Audio</option></select></div>'+
         '<div class="form-group"><label class="form-label">Description <span>(Optional)</span></label><textarea class="form-textarea" id="med-desc" rows="2" maxlength="1200" placeholder="Caption or description..."></textarea></div>'+
         '<div style="display:flex;gap:10px;margin-top:6px">'+
           '<button class="btn btn-outline" onclick="hideAddMediaForm()">Cancel</button>'+
@@ -139,25 +140,27 @@ async function saveMedia(){
   let url=(urlInput||{value:''}).value.trim();
   const button=document.getElementById('med-save');
   if(!title){toast('Please enter a title','','error');return}
-  if(file&&type!=='image'){toast('File uploads are for images. For videos, use a secure HTTPS video link.','','error');return}
-  if(!file&&!url){toast('Choose an image file or enter a media URL','','error');return}
+  const libraryType=(document.getElementById('med-library-type')||{value:'gallery'}).value;
+  const allowedTypes={gallery:['image'],'church-video':['video'],document:['document'],'worship-broadcast':['video','audio','document','image']};
+  if(!(allowedTypes[libraryType]||[]).includes(type)){toast('Choose a media format that matches the selected library section.','','error');return}
+  if(!file&&!url){toast('Choose a file or enter a secure HTTPS URL.','','error');return}
   if(!file&&!adminMediaSafeUrl(url)){toast('Enter a valid HTTPS media URL.','','error');return}
-  if(type==='video'&&file){toast('Choose a video URL rather than an image file.','','error');return}
-  if(button){button.disabled=true;button.textContent=file?'Uploading image…':'Saving…'}
+  if(file&&file.size>15*1024*1024){toast('Files must be 15 MB or smaller.','','error');return}
+  const mimeTypes={image:['image/jpeg','image/png','image/webp'],video:['video/mp4','video/webm'],document:['application/pdf'],audio:['audio/mpeg','audio/mp4','audio/wav','audio/ogg','audio/webm']};
+  if(file&&!(mimeTypes[type]||[]).includes(String(file.type||'').toLowerCase())){toast('The selected file does not match the chosen media format.','','error');return}
+  if(button){button.disabled=true;button.textContent=file?'Uploading file…':'Saving…'}
   try{
     if(file){
-      if(!['image/jpeg','image/png','image/webp'].includes(String(file.type||'').toLowerCase()))throw new Error('Choose a JPEG, PNG or WebP image.');
-      if(file.size>15*1024*1024)throw new Error('Images must be 15 MB or smaller.');
       const form=new FormData();form.append('file',file);
       if(typeof window.ICFAdminRequest!=='function')throw new Error('The secure upload service is not ready. Refresh the page and try again.');
       const uploaded=await window.ICFAdminRequest('/admin/uploads',{method:'POST',body:form});
       url=uploaded&&uploaded.url?uploaded.url:'';
       if(!url||!adminMediaSafeUrl(url))throw new Error('The uploaded image URL could not be verified.');
     }
-    const result=await DB.push('media',{id:uid(),title,url,category:(document.getElementById('med-cat')||{value:'Other'}).value,type:type==='video'?'video':'image',description:(document.getElementById('med-desc')||{value:''}).value.trim(),createdAt:new Date().toISOString()});
+    const result=await DB.push('media',{id:uid(),title,url,category:(document.getElementById('med-cat')||{value:'Other'}).value,libraryType,type,contentType:file?file.type:'',description:(document.getElementById('med-desc')||{value:''}).value.trim(),createdAt:new Date().toISOString()});
     if(result&&result.ok===false)return;
     renderAdminSection('media');
-    toast('Media saved to the ICF Gallery','','success');
+    toast('Media saved to '+({gallery:'Media Gallery','church-video':'Church Videos',document:'Documents & Handbooks','worship-broadcast':'Worship & Broadcast'}[libraryType]||'Media Library'),'','success');
   }catch(error){toast('Media could not be saved',error.message||'Please try again.','error');}
   finally{if(button){button.disabled=false;button.textContent='📷 Add to Gallery';}}
 }
