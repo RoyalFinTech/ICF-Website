@@ -622,7 +622,7 @@ function renderGallery(){
   }
   const videoGrid=document.getElementById('church-videos-grid');
   if(videoGrid)videoGrid.innerHTML=videos.length?videos.map(m=>{
-    const url=adminMediaSafeUrl(m.url),title=escH(m.title||'Church video'),desc=escH(m.description||''),isPlayable=/\\.(mp4|webm)(?:[?#]|$)/i.test(String(url||''))||/^video\\//i.test(String(m.contentType||''));
+    const url=adminMediaSafeUrl(m.url),title=escH(m.title||'Church video'),desc=escH(m.description||''),isPlayable=/\.(mp4|webm)(?:[?#]|$)/i.test(String(url||''))||/^video\\//i.test(String(m.contentType||''));
     return '<article class="card"><div class="card-body">'+(url&&isPlayable?'<video controls preload="metadata" playsinline style="width:100%;max-height:320px;background:#000;border-radius:10px" src="'+escH(url)+'"></video>': '<div style="font-size:2rem;margin-bottom:10px">🎥</div><a class="btn btn-sm btn-outline-rose" href="'+(url?escH(url):'#')+'" target="_blank" rel="noopener noreferrer">▶ Watch video</a>')+'<h3 style="margin:12px 0 4px">'+title+'</h3>'+(desc?'<p class="text-sm text-dim">'+desc+'</p>':'')+'</div></article>';
   }).join(''):'<div class="empty-state"><div class="empty-state-emoji">🎥</div><h3>No church videos yet</h3><p>Videos shared by ICF will appear here.</p></div>';
   const documentGrid=document.getElementById('church-documents-grid');
