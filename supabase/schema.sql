@@ -5,7 +5,7 @@ create extension if not exists pgcrypto;
 create table if not exists public.app_records (
   collection text not null check (collection in (
     'members','prayers','baptisms','events','sermons','media','announcements',
-    'contactMessages','emailHistory','livestream','siteSettings','enabledLangs'
+    'contactMessages','emailHistory','livestream','siteSettings','enabledLangs','churchRoles','adminNotificationReads'
   )),
   record_id text not null,
   data jsonb not null default '{}'::jsonb,
