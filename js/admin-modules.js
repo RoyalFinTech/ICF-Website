@@ -90,7 +90,7 @@ function adminMediaHTML(){
     const id=escH(JSON.stringify(String(m.id||'')));
     return '<div class="card" style="overflow:hidden">'+
       '<div style="background:var(--bg2);height:140px;display:flex;align-items:center;justify-content:center;font-size:3rem;position:relative;overflow:hidden">'+
-        (safeUrl?(m.type==='video'?'<span style="font-size:2rem">▶ Video</span>':'<img src="'+escH(safeUrl)+'" alt="'+title+'" style="width:100%;height:100%;object-fit:cover" onerror="this.style.display=\'none\'"/>'):'📷')+
+        (safeUrl?(m.type==='image'||!m.type?'<img src="'+escH(safeUrl)+'" alt="'+title+'" style="width:100%;height:100%;object-fit:cover" onerror="this.style.display=\'none\'"/>':'<span style="font-size:2rem">'+({video:'▶ Video',document:'📄 PDF',audio:'🎵 Audio'}[m.type]||'🎙️ Media')+'</span>'):'📁')+
       '</div>'+
       '<div class="card-body" style="padding:12px 14px">'+
         '<div class="font-bold text-sm" style="margin-bottom:4px">'+title+'</div>'+
@@ -606,7 +606,7 @@ function renderGalleryFilters(media){
 }
 function setGalleryFilter(c){galleryActiveFilter=c;renderGallery();}
 function renderGallery(){
-  const media=DB.get('media',[]);
+  const media=DB.get('media',[]).filter(m=>(m.type==='image'||!m.type)&&(!m.libraryType||m.libraryType==='gallery'));
   const grid=document.getElementById('gallery-grid');
   if(!grid)return;
   renderGalleryFilters(media);
