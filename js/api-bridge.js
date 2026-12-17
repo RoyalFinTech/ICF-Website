@@ -16,7 +16,7 @@
   var passwordRecoveryEnabled = false;
   var turnstileScriptLoading = false;
   var passwordRecoveryCredentials = null;
-  var collections = ['members','prayers','baptisms','events','sermons','media','announcements','contactMessages','emailHistory','livestream','siteSettings','enabledLangs','churchRoles'];
+  var collections = ['members','prayers','baptisms','events','sermons','media','announcements','contactMessages','emailHistory','livestream','siteSettings','enabledLangs','churchRoles','adminNotificationReads'];
   var originalGet = DB.get.bind(DB);
   var originalSet = DB.set.bind(DB);
   var originalPush = DB.push.bind(DB);
