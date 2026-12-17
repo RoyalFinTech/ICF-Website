@@ -606,34 +606,31 @@ function renderGalleryFilters(media){
 }
 function setGalleryFilter(c){galleryActiveFilter=c;renderGallery();}
 function renderGallery(){
-  const media=DB.get('media',[]).filter(m=>(m.type==='image'||!m.type)&&(!m.libraryType||m.libraryType==='gallery'));
+  const allMedia=DB.get('media',[]);
+  const photos=allMedia.filter(m=>(m.type==='image'||!m.type)&&(!m.libraryType||m.libraryType==='gallery'));
+  const videos=allMedia.filter(m=>m.type==='video'&&(m.libraryType==='church-video'||m.libraryType==='worship-broadcast'));
+  const documents=allMedia.filter(m=>m.type==='document'&&(m.libraryType==='document'||m.libraryType==='worship-broadcast'));
   const grid=document.getElementById('gallery-grid');
-  if(!grid)return;
-  renderGalleryFilters(media);
-  if(!media.length){
-    grid.innerHTML='<div class="empty-state"><div class="empty-state-emoji">📷</div><h3>No media yet</h3><p>Check back soon for photos and videos.</p></div>';
-    return;
+  if(grid){
+    renderGalleryFilters(photos);
+    const filtered=galleryActiveFilter==='All'?photos:photos.filter(m=>m.category===galleryActiveFilter);
+    if(!filtered.length)grid.innerHTML='<div class="empty-state"><div class="empty-state-emoji">📷</div><h3>No photos yet</h3><p>Check back soon for ministry photos.</p></div>';
+    else grid.innerHTML=filtered.map(m=>{
+      const safeUrl=adminMediaSafeUrl(m.url),id=escH(JSON.stringify(String(m.id||''))),title=escH(m.title||'Gallery photo'),category=escH(m.category||'Other'),eventLabel=m.eventLabel?' · '+escH(m.eventLabel):'';
+      return '<div class="card" style="overflow:hidden;cursor:pointer" onclick="openLightbox('+id+')"><div style="height:190px;background:var(--bg2);overflow:hidden;display:flex;align-items:center;justify-content:center">'+(safeUrl?'<img src="'+escH(safeUrl)+'" alt="'+title+'" style="width:100%;height:100%;object-fit:cover" onerror="this.parentElement.innerHTML=\'📷\'" loading="lazy"/>':'<span style="font-size:2.5rem">📷</span>')+'</div><div style="padding:10px 14px"><div class="font-semibold text-sm">'+title+'</div><div class="text-xs text-dim">'+category+eventLabel+'</div></div></div>';
+    }).join('');
   }
-  const filtered=galleryActiveFilter==='All'?media:media.filter(m=>m.category===galleryActiveFilter);
-  if(!filtered.length){
-    grid.innerHTML='<div class="empty-state"><div class="empty-state-emoji">📷</div><h3>No photos in this category yet</h3></div>';
-    return;
-  }
-  grid.innerHTML=filtered.map(m=>{
-    const safeUrl=adminMediaSafeUrl(m.url);
-    const id=escH(JSON.stringify(String(m.id||'')));
-    const title=escH(m.title||'Gallery photo');
-    const category=escH(m.category||'Other');
-    const eventLabel=m.eventLabel?' · '+escH(m.eventLabel):'';
-    return '<div class="card" style="overflow:hidden;cursor:pointer" onclick="openLightbox('+id+')">'+
-      '<div style="height:190px;background:var(--bg2);overflow:hidden;display:flex;align-items:center;justify-content:center">'+
-        (safeUrl?(m.type==='video'?'<span style="font-size:2rem">▶ Video</span>':'<img src="'+escH(safeUrl)+'" alt="'+title+'" style="width:100%;height:100%;object-fit:cover" onerror="this.parentElement.innerHTML=\'📷\'" loading="lazy"/>'):'<span style="font-size:2.5rem">📷</span>')+
-      '</div>'+
-      '<div style="padding:10px 14px"><div class="font-semibold text-sm">'+title+'</div><div class="text-xs text-dim">'+category+eventLabel+'</div></div>'+
-    '</div>';
-  }).join('');
+  const videoGrid=document.getElementById('church-videos-grid');
+  if(videoGrid)videoGrid.innerHTML=videos.length?videos.map(m=>{
+    const url=adminMediaSafeUrl(m.url),title=escH(m.title||'Church video'),desc=escH(m.description||''),isPlayable=/\\.(mp4|webm)(?:[?#]|$)/i.test(String(url||''))||/^video\\//i.test(String(m.contentType||''));
+    return '<article class="card"><div class="card-body">'+(url&&isPlayable?'<video controls preload="metadata" playsinline style="width:100%;max-height:320px;background:#000;border-radius:10px" src="'+escH(url)+'"></video>': '<div style="font-size:2rem;margin-bottom:10px">🎥</div><a class="btn btn-sm btn-outline-rose" href="'+(url?escH(url):'#')+'" target="_blank" rel="noopener noreferrer">▶ Watch video</a>')+'<h3 style="margin:12px 0 4px">'+title+'</h3>'+(desc?'<p class="text-sm text-dim">'+desc+'</p>':'')+'</div></article>';
+  }).join(''):'<div class="empty-state"><div class="empty-state-emoji">🎥</div><h3>No church videos yet</h3><p>Videos shared by ICF will appear here.</p></div>';
+  const documentGrid=document.getElementById('church-documents-grid');
+  if(documentGrid)documentGrid.innerHTML=documents.length?documents.map(m=>{
+    const url=adminMediaSafeUrl(m.url),title=escH(m.title||'Church document'),desc=escH(m.description||''),category=escH(m.category||'Church resource');
+    return '<article class="card"><div class="card-body"><div style="font-size:2rem">📄</div><h3 style="margin:10px 0 4px">'+title+'</h3><div class="text-xs text-dim">'+category+'</div>'+(desc?'<p class="text-sm text-dim" style="margin:8px 0">'+desc+'</p>':'')+(url?'<a class="btn btn-sm btn-outline" href="'+escH(url)+'" target="_blank" rel="noopener noreferrer">Open / Download</a>':'')+'</div></article>';
+  }).join(''):'<div class="empty-state"><div class="empty-state-emoji">📄</div><h3>No documents yet</h3><p>Church documents and handbooks will appear here.</p></div>';
 }
-
 function openLightbox(id){
   const media=DB.get('media',[]);
   const m=media.find(x=>x.id===id);
