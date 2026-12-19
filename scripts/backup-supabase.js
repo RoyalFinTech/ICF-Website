@@ -15,40 +15,51 @@ const s3 = new S3Client({
 });
 const bucket = process.env.S3_BUCKET;
 const runId = new Date().toISOString().replace(/[:.]/g,'-');
+const DEDICATED_TABLES = ['broadcast_sessions','broadcast_assets','broadcast_recordings','worship_hymns','admin_audit_logs'];
 async function put(key,body,type,encoding) {
   const params = {Bucket:bucket,Key:key,Body:body,ContentType:type || 'application/octet-stream'};
   if (encoding) params.ContentEncoding = encoding;
   await s3.send(new PutObjectCommand(params));
 }
-async function backupRecords() {
+async function readAllRows(table,orderColumn) {
   const rows = []; let offset = 0;
   while (true) {
-    const result = await supabase.from('app_records').select('*').order('collection').range(offset,offset+999);
-    if (result.error) throw result.error;
+    const result = await supabase.from(table).select('*').order(orderColumn || 'created_at',{ascending:true}).range(offset,offset+999);
+    if (result.error) throw new Error('Could not back up table ' + table + ': ' + result.error.message);
     rows.push.apply(rows,result.data || []);
     if (!result.data || result.data.length < 1000) break;
     offset += 1000;
   }
-  const admins = await supabase.from('admin_users').select('*').order('created_at');
-  if (admins.error) throw admins.error;
+  return rows;
+}
+async function backupRecords() {
+  const rows = await readAllRows('app_records','collection');
+  const admins = await readAllRows('admin_users');
   const compressed = gzipSync(Buffer.from(JSON.stringify({
-    backupVersion:1,createdAt:new Date().toISOString(),records:rows,adminUsers:admins.data || []
+    backupVersion:2,createdAt:new Date().toISOString(),records:rows,adminUsers:admins
   }),'utf8'));
   await put('icf-gambia/' + runId + '/database-records.json.gz',compressed,'application/gzip','gzip');
-  console.log('Exported ' + rows.length + ' application records and ' + (admins.data || []).length + ' administrator role records.');
+  const dedicated = {};
+  for (const table of DEDICATED_TABLES) dedicated[table] = await readAllRows(table);
+  const dedicatedCompressed = gzipSync(Buffer.from(JSON.stringify({
+    backupVersion:1,createdAt:new Date().toISOString(),tables:dedicated
+  }),'utf8'));
+  await put('icf-gambia/' + runId + '/dedicated-tables.json.gz',dedicatedCompressed,'application/gzip','gzip');
+  const counts = Object.keys(dedicated).map(function (name) { return name + '=' + dedicated[name].length; });
+  console.log('Exported ' + rows.length + ' application records, ' + admins.length + ' administrator roles, and dedicated tables (' + counts.join(', ') + ').');
 }
 async function backupFolder(storageBucket,prefix) {
   let offset = 0;
   while (true) {
     const listed = await supabase.storage.from(storageBucket).list(prefix,{limit:100,offset:offset,sortBy:{column:'name',order:'asc'}});
-    if (listed.error) throw listed.error;
+    if (listed.error) throw new Error('Could not list storage bucket ' + storageBucket + ': ' + listed.error.message);
     const items = listed.data || [];
     for (const item of items) {
       const full = prefix ? prefix + '/' + item.name : item.name;
       if (!item.id && !item.metadata) await backupFolder(storageBucket,full);
       else {
         const download = await supabase.storage.from(storageBucket).download(full);
-        if (download.error) throw download.error;
+        if (download.error) throw new Error('Could not download ' + storageBucket + '/' + full + ': ' + download.error.message);
         const bytes = Buffer.from(await download.data.arrayBuffer());
         await put('icf-gambia/' + runId + '/storage/' + storageBucket + '/' + full,bytes,item.metadata && item.metadata.mimetype || 'application/octet-stream');
       }
@@ -59,10 +70,16 @@ async function backupFolder(storageBucket,prefix) {
 }
 async function main() {
   await backupRecords();
-  for (const name of ['church-public','church-private']) await backupFolder(name,'');
-  await put('icf-gambia/' + runId + '/backup-manifest.json',Buffer.from(JSON.stringify({
-    createdAt:new Date().toISOString(),buckets:['church-public','church-private'],includes:['app_records','Supabase Storage objects']
-  },null,2)),'application/json');
-  console.log('Backup finished: icf-gambia/' + runId + '/');
+  const listed = await supabase.storage.listBuckets();
+  if (listed.error) throw new Error('Could not enumerate Supabase Storage buckets: ' + listed.error.message);
+  const buckets = (listed.data || []).map(function (item) { return item.name; }).filter(Boolean).sort();
+  for (const name of buckets) await backupFolder(name,'');
+  const manifest = {
+    backupVersion:2,createdAt:new Date().toISOString(),buckets:buckets,
+    databaseFiles:['database-records.json.gz','dedicated-tables.json.gz'],
+    includes:['app_records','admin_users',...DEDICATED_TABLES,'all Supabase Storage objects']
+  };
+  await put('icf-gambia/' + runId + '/backup-manifest.json',Buffer.from(JSON.stringify(manifest,null,2)),'application/json');
+  console.log('Backup finished: icf-gambia/' + runId + '/; buckets: ' + (buckets.join(', ') || 'none'));
 }
 main().catch(function (error) { console.error('Backup failed:',error.message); process.exit(1); });
