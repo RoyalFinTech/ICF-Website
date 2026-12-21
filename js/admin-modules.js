@@ -138,6 +138,7 @@ async function saveMedia(){
   const type=(document.getElementById('med-type')||{value:'image'}).value;
   const file=fileInput&&fileInput.files&&fileInput.files[0];
   let url=(urlInput||{value:''}).value.trim();
+  let uploadedAsset=null;
   const button=document.getElementById('med-save');
   if(!title){toast('Please enter a title','','error');return}
   const libraryType=(document.getElementById('med-library-type')||{value:'gallery'}).value;
@@ -154,10 +155,12 @@ async function saveMedia(){
       const form=new FormData();form.append('file',file);
       if(typeof window.ICFAdminRequest!=='function')throw new Error('The secure upload service is not ready. Refresh the page and try again.');
       const uploaded=await window.ICFAdminRequest('/admin/uploads',{method:'POST',body:form});
-      url=uploaded&&uploaded.url?uploaded.url:'';
+      uploadedAsset=uploaded&&typeof uploaded==='object'?uploaded:null;
+      url=uploadedAsset&&uploadedAsset.url?uploadedAsset.url:'';
       if(!url||!adminMediaSafeUrl(url))throw new Error('The uploaded image URL could not be verified.');
+      if(uploadedAsset.bucket&&uploadedAsset.bucket!=='icf-public'&&uploadedAsset.bucket!=='icf-private')throw new Error('The upload returned an unrecognized storage location.');
     }
-    const result=await DB.push('media',{id:uid(),title,url,category:(document.getElementById('med-cat')||{value:'Other'}).value,libraryType,type,contentType:file?file.type:'',description:(document.getElementById('med-desc')||{value:''}).value.trim(),createdAt:new Date().toISOString()});
+    const result=await DB.push('media',{id:uid(),title,url,storageBucket:uploadedAsset&&uploadedAsset.bucket||'',storagePath:uploadedAsset&&uploadedAsset.path||'',visibility:uploadedAsset&&uploadedAsset.bucket==='icf-private'?'private':'public',category:(document.getElementById('med-cat')||{value:'Other'}).value,libraryType,type,contentType:file?file.type:'',description:(document.getElementById('med-desc')||{value:''}).value.trim(),createdAt:new Date().toISOString()});
     if(result&&result.ok===false)return;
     renderAdminSection('media');
     toast('Media saved to '+({gallery:'Media Gallery','church-video':'Church Videos',document:'Documents & Handbooks','worship-broadcast':'Worship & Broadcast'}[libraryType]||'Media Library'),'','success');
