@@ -79,7 +79,14 @@ module.exports = function registerPublicRoutes(app, deps) {
         if (collection === 'sermons') records = records.filter(function (item) { return item.published === true; }).map(function (item) {
           return project(item,['id','category','title','preacher','date','description','videoUrl','audioUrl','pdfUrl','published']);
         });
-        if (collection === 'media') records = records.map(function (item) {
+        if (collection === 'media') records = records.filter(function (item) {
+          // Never publish private-bucket assets or expiring signed object URLs.
+          const bucket = String(item.storageBucket || item.bucket || '').trim();
+          const visibility = String(item.visibility || 'public').toLowerCase();
+          let signedObjectUrl = false;
+          try { const parsed = new URL(String(item.url || '')); signedObjectUrl = /\\/storage\\/v1\\/object\\/sign\\//i.test(parsed.pathname) || parsed.searchParams.has('token'); } catch (_) {}
+          return visibility !== 'private' && bucket !== PRIVATE_BUCKET && !signedObjectUrl;
+        }).map(function (item) {
           return project(item,['id','url','alt','title','category','eventLabel','type','libraryType','contentType','description']);
         });
         if (collection === 'announcements') records = records.filter(function (item) {
