@@ -84,7 +84,7 @@ module.exports = function registerPublicRoutes(app, deps) {
           const bucket = String(item.storageBucket || item.bucket || '').trim();
           const visibility = String(item.visibility || 'public').toLowerCase();
           let signedObjectUrl = parsed.pathname.toLowerCase().includes('/storage/v1/object/sign/') || parsed.searchParams.has('token');
-          try { const parsed = new URL(String(item.url || '')); signedObjectUrl = /\\/storage\\/v1\\/object\\/sign\\//i.test(parsed.pathname) || parsed.searchParams.has('token'); } catch (_) {}
+          try { const parsed = new URL(String(item.url || '')); signedObjectUrl = parsed.pathname.toLowerCase().includes('/storage/v1/object/sign/') || parsed.searchParams.has('token'); } catch (_) {}
           return visibility !== 'private' && bucket !== PRIVATE_BUCKET && !signedObjectUrl;
         }).map(function (item) {
           return project(item,['id','url','alt','title','category','eventLabel','type','libraryType','contentType','description']);
