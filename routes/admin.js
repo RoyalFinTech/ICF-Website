@@ -238,12 +238,12 @@ module.exports = function registerAdminRoutes(app, deps) {
       const result = await storage.upload(objectPath,req.file.buffer,{ contentType:req.file.mimetype, upsert:false, cacheControl:'3600' });
       if (result.error) throw result.error;
       if (bucket === PUBLIC_BUCKET) return res.status(201).json({
-        bucket:bucket, path:objectPath, url:storage.getPublicUrl(objectPath).data.publicUrl,
+        bucket:bucket, path:objectPath, visibility:'public', url:storage.getPublicUrl(objectPath).data.publicUrl,
         name:req.file.originalname, contentType:req.file.mimetype, size:req.file.size
       });
       const signed = await storage.createSignedUrl(objectPath,3600);
       if (signed.error) throw signed.error;
-      res.status(201).json({ bucket:bucket, path:objectPath, url:signed.data.signedUrl, name:req.file.originalname, contentType:req.file.mimetype, size:req.file.size, expiresIn:3600 });
+      res.status(201).json({ bucket:bucket, path:objectPath, visibility:'private', url:signed.data.signedUrl, name:req.file.originalname, contentType:req.file.mimetype, size:req.file.size, expiresIn:3600 });
     } catch (error) {
       console.error('Upload failed:',error.message);
       fail(res,503,'Upload failed. Check that the Supabase Storage buckets exist and try again.');
