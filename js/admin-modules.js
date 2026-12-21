@@ -158,9 +158,9 @@ async function saveMedia(){
       uploadedAsset=uploaded&&typeof uploaded==='object'?uploaded:null;
       url=uploadedAsset&&uploadedAsset.url?uploadedAsset.url:'';
       if(!url||!adminMediaSafeUrl(url))throw new Error('The uploaded image URL could not be verified.');
-      if(uploadedAsset.bucket&&uploadedAsset.bucket!=='icf-public'&&uploadedAsset.bucket!=='icf-private')throw new Error('The upload returned an unrecognized storage location.');
+
     }
-    const result=await DB.push('media',{id:uid(),title,url,storageBucket:uploadedAsset&&uploadedAsset.bucket||'',storagePath:uploadedAsset&&uploadedAsset.path||'',visibility:uploadedAsset&&uploadedAsset.bucket==='icf-private'?'private':'public',category:(document.getElementById('med-cat')||{value:'Other'}).value,libraryType,type,contentType:file?file.type:'',description:(document.getElementById('med-desc')||{value:''}).value.trim(),createdAt:new Date().toISOString()});
+    const result=await DB.push('media',{id:uid(),title,url,storageBucket:uploadedAsset&&uploadedAsset.bucket||'',storagePath:uploadedAsset&&uploadedAsset.path||'',visibility:uploadedAsset&&uploadedAsset.visibility==='private'?'private':'public',category:(document.getElementById('med-cat')||{value:'Other'}).value,libraryType,type,contentType:file?file.type:'',description:(document.getElementById('med-desc')||{value:''}).value.trim(),createdAt:new Date().toISOString()});
     if(result&&result.ok===false)return;
     renderAdminSection('media');
     toast('Media saved to '+({gallery:'Media Gallery','church-video':'Church Videos',document:'Documents & Handbooks','worship-broadcast':'Worship & Broadcast'}[libraryType]||'Media Library'),'','success');
