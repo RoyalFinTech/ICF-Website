@@ -153,5 +153,11 @@ if (!memberNotificationSource.includes("eq('data->>memberId',String(identity.mem
     !memberNotificationSource.includes("String(data.memberId)!==String(identity.member.id)")) throw new Error('Member notifications must be isolated to the authenticated member.');
 if (!memberAdminSource.includes("collection==='members'&&previousMember&&previousMember.authUserId") ||
     !memberAdminSource.includes("collection:'memberNotifications'")) throw new Error('Member approval and suspension changes must create private notifications.');
+if (!memberAdminSource.includes("/api/admin/members/:memberId/notifications/retry") ||
+    !memberUiSource.includes("Retry notice") ||
+    !memberUiSource.includes("retryMemberNotification") ||
+    !fs.readFileSync(path.join(__dirname, '..', 'js/api-bridge.js'), 'utf8').includes("Re-read the server")) {
+  throw new Error('Pending member notifications must be visible, retryable and reconciled against the server after a failed save.');
+}
 if (!memberUiSource.includes("api('/member/notifications')") ||
     !memberUiSource.includes('markMemberNotificationRead')) throw new Error('Member profile must display notifications and support marking them read.');
