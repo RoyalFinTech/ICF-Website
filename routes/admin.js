@@ -179,20 +179,38 @@ module.exports = function registerAdminRoutes(app, deps) {
         if(previous.error)throw previous.error;
         previousMember=previous.data&&previous.data.data||null;
       }
-      const saved=await db().from('app_records').upsert({collection:collection,record_id:recordId,data:record,updated_at:new Date().toISOString()},{onConflict:'collection,record_id'}).select('data').single();
-      if(saved.error)throw saved.error;
-      let memberNotificationCreated=false;
+      // Persist notification intent with the member record before attempting delivery.
+      // If notification storage fails, the next member save can safely resume it.
+      let pendingNotice=(previousMember&&previousMember.memberNotificationPending)||record.memberNotificationPending||null;
       if(collection==='members'&&previousMember&&previousMember.authUserId&&previousMember.status!==record.status&&['approved','suspended'].includes(String(record.status||''))){
         const approved=record.status==='approved';
-        const notice={id:crypto.randomUUID(),memberId:String(record.id),type:approved?'membership_approved':'membership_suspended',
+        pendingNotice={id:crypto.randomUUID(),memberId:String(record.id),type:approved?'membership_approved':'membership_suspended',
           title:approved?'Your ICF membership has been approved':'Your ICF membership status has changed',
           message:approved?'Your membership application has been approved. You can now sign in to your ICF member account.':'Your membership is currently suspended. Please contact the ICF church office for assistance.',
           createdAt:new Date().toISOString(),read:false,actorName:String(req.identity.admin.display_name||req.identity.user.email||'ICF Administrator').slice(0,120)};
+      }
+      if(collection==='members'&&pendingNotice)record.memberNotificationPending=pendingNotice;
+      const saved=await db().from('app_records').upsert({collection:collection,record_id:recordId,data:record,updated_at:new Date().toISOString()},{onConflict:'collection,record_id'}).select('data').single();
+      if(saved.error)throw saved.error;
+      let memberNotificationCreated=false;
+      if(collection==='members'&&pendingNotice){
         try{
-          const noticeSaved=await db().from('app_records').insert({collection:'memberNotifications',record_id:notice.id,data:notice});
-          if(noticeSaved.error)throw noticeSaved.error;
+          const existingNotice=await db().from('app_records').select('record_id').eq('collection','memberNotifications').eq('record_id',pendingNotice.id).maybeSingle();
+          if(existingNotice.error)throw existingNotice.error;
+          if(!existingNotice.data){
+            const noticeSaved=await db().from('app_records').insert({collection:'memberNotifications',record_id:pendingNotice.id,data:pendingNotice});
+            if(noticeSaved.error)throw noticeSaved.error;
+          }
+          const completed=Object.assign({},saved.data.data);
+          delete completed.memberNotificationPending;
+          const cleared=await db().from('app_records').upsert({collection:'members',record_id:recordId,data:completed,updated_at:new Date().toISOString()},{onConflict:'collection,record_id'}).select('data').single();
+          if(cleared.error)throw cleared.error;
           memberNotificationCreated=true;
-        }catch(notificationError){console.error('Member status notification could not be stored:',notificationError.message);}
+          return res.json({record:cleared.data.data,memberNotificationCreated:true});
+        }catch(notificationError){
+          console.error('Member status notification remains pending:',notificationError.message);
+          return fail(res,503,'The member record was saved, but its notification is pending. Retry saving this member to complete delivery.');
+        }
       }
       res.json({record:saved.data.data,memberNotificationCreated:memberNotificationCreated});
     }catch(error){console.error('Record save failed:',error.message);fail(res,503,'Could not save this record. Please retry.');}
