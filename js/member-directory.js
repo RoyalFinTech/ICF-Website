@@ -31,6 +31,7 @@ window.renderMemberProfile=function(){
  '<div class="form-group"><label class="form-label">Short biography</label><textarea class="form-textarea" id="member-profile-bio" maxlength="500">'+esc(m.bio)+'</textarea></div>'+
  '<div class="member-directory-optin"><label><input type="checkbox" id="member-public-profile" '+(m.publicProfileConsent&&m.directoryVisible?'checked':'')+'/> <strong>Show my profile in the public ICF member directory</strong></label><p class="text-xs text-dim">Only approved members who opt in can appear. Your name, photo, short biography and assigned roles will be visible publicly.</p></div><p><button class="btn btn-primary" onclick="saveMyMemberProfile()">Save profile & directory preference</button></p></div></div>'+
  '<div class="card" style="margin-top:14px"><div class="card-header"><strong>My Church Roles & Ministry Teams</strong></div><div class="card-body">'+roles.map(function(r){return '<span class="member-profile-role">'+esc(r.name)+'</span>';}).join('')+'<p class="text-xs text-dim">Your church roles are assigned by an ICF administrator.</p></div></div>';
+  window.loadMemberNotifications();
  }).catch(function(e){host.innerHTML='<div class="icf-error-card"><strong>Profile unavailable</strong>'+esc(e.message)+'</div>';});
 };
 window.loadMemberNotifications=function(){
