@@ -141,3 +141,17 @@ if (!givingAdminSource.includes('saveIcfGivingSettings(false)') ||
     !givingAdminSource.includes('unpublishIcfGivingSettings') ||
     !givingAdminSource.includes("ICFAdminRequest('/admin/giving-settings'") ||
     !givingAppSource.includes("giving:['super_admin']")) throw new Error('Giving finance controls must provide private draft, explicit publication and Super Admin-only navigation.');
+
+
+const memberNotificationSource = fs.readFileSync(path.join(__dirname, '..', 'routes/public.js'), 'utf8');
+const memberAdminSource = fs.readFileSync(path.join(__dirname, '..', 'routes/admin.js'), 'utf8');
+const memberUiSource = fs.readFileSync(path.join(__dirname, '..', 'js/member-directory.js'), 'utf8');
+if (!memberNotificationSource.includes("app.get('/api/member/notifications'") ||
+    !memberNotificationSource.includes("app.post('/api/member/notifications/read'") ||
+    !memberNotificationSource.includes("authClient().auth.getUser(token)")) throw new Error('Member notification endpoints must authenticate the Supabase user.');
+if (!memberNotificationSource.includes("eq('data->>memberId',String(identity.member.id))") ||
+    !memberNotificationSource.includes("String(data.memberId)!==String(identity.member.id)")) throw new Error('Member notifications must be isolated to the authenticated member.');
+if (!memberAdminSource.includes("collection==='members'&&previousMember&&previousMember.authUserId") ||
+    !memberAdminSource.includes("collection:'memberNotifications'")) throw new Error('Member approval and suspension changes must create private notifications.');
+if (!memberUiSource.includes("api('/member/notifications')") ||
+    !memberUiSource.includes('markMemberNotificationRead')) throw new Error('Member profile must display notifications and support marking them read.');
