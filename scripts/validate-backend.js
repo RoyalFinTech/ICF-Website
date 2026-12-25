@@ -25,10 +25,10 @@ const adminRouteSource = fs.readFileSync(path.join(__dirname, '..', 'routes/admi
 if (!adminRouteSource.includes("app.get('/api/admin/notifications', requireStorage, requireAdmin") ||
     !adminRouteSource.includes("app.post('/api/admin/notifications/read', requireStorage, requireAdmin") ||
     !adminRouteSource.includes("from('adminNotificationReads')") ||
-    !adminRouteSource.includes("collection:'contactMessages'") ||
-    !adminRouteSource.includes("collection:'prayers'") ||
-    !adminRouteSource.includes("collection:'baptisms'") ||
-    !adminRouteSource.includes("collection:'members'")) throw new Error('Admin notification feed must be authenticated, per-admin, and include member, contact, prayer and baptism submissions.');
+    !adminRouteSource.includes("New contact message") ||
+    !adminRouteSource.includes("New prayer request") ||
+    !adminRouteSource.includes("New baptism booking") ||
+    !adminRouteSource.includes("New member registration")) throw new Error('Admin notification feed must be authenticated, per-admin, and include member, contact, prayer and baptism submissions.');
 const notificationUiSource = fs.readFileSync(path.join(__dirname, '..', 'js/app.js'), 'utf8');
 const notificationPortalSource = fs.readFileSync(path.join(__dirname, '..', 'views/pages/admin-portal.html'), 'utf8');
 if (!notificationPortalSource.includes('id="icf-notification-bell"') ||
