@@ -24,6 +24,10 @@ for (const route of required) if (!seen.includes(route)) throw new Error('Backen
 const adminRouteSource = fs.readFileSync(path.join(__dirname, '..', 'routes/admin.js'), 'utf8');
 const notificationUiSource = fs.readFileSync(path.join(__dirname, '..', 'js/app.js'), 'utf8');
 const notificationPortalSource = fs.readFileSync(path.join(__dirname, '..', 'views/pages/admin-portal.html'), 'utf8');
+if (!notificationUiSource.includes('Notifications could not be refreshed') ||
+     !notificationUiSource.includes('Refreshing notifications…') ||
+     !notificationUiSource.includes('seen.push(item.dataset.updateId)') ||
+     notificationUiSource.includes('localStorage.setItem(storageKey,JSON.stringify(items.map(function(x){return x.id})))')) throw new Error('Notification bells must show refresh errors and mark public updates read individually, not on opening.');
 if (!notificationPortalSource.includes('id="icf-notification-bell"') ||
     !notificationPortalSource.includes('id="icf-notification-count"') ||
     !notificationUiSource.includes("ICFAdminRequest('/admin/notifications'") ||
