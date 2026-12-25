@@ -134,15 +134,17 @@
         });
       });
     }).catch(function (error) {
-      // Restore the last server-confirmed snapshot so failed writes do not remain
-      // looking successful in the local admin UI.
-      var restore = Array.isArray(persisted[collection])
-        ? Promise.resolve(persisted[collection])
-        : request('/admin/records/' + encodeURIComponent(collection),{method:'GET'},45000).catch(function () { return null; });
-      return restore.then(function (records) {
+      // A member record may have saved with a pending notification intent even
+      // when notification delivery returned an error. Re-read the server so
+      // the admin can see and retry that pending delivery.
+      return request('/admin/records/' + encodeURIComponent(collection),{method:'GET'},45000).catch(function () { return null; }).then(function (records) {
         if (Array.isArray(records)) {
           persisted[collection] = cloneRecords(records);
           originalSet(collection,cloneRecords(records));
+          refreshViews(true);
+        } else if (Array.isArray(persisted[collection])) {
+          originalSet(collection,cloneRecords(persisted[collection]));
+          refreshViews(true);
         }
         notifyError(error);
         showErrorCard('Changes not saved',error.message || 'Please refresh and try again.');
@@ -268,6 +270,7 @@
       throw error;
     });
   }
+  window.ICFAdminReload = loadAdmin;
 
   window.doAdminLogin = function () {
     var email = (document.getElementById('admin-email-input') || {value:''}).value.trim();
