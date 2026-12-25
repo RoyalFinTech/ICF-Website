@@ -180,7 +180,7 @@ module.exports = function registerPublicRoutes(app, deps) {
       if(identity.error)return fail(res,identity.status,identity.error);
       const result=await db().from('app_records').select('record_id,data,created_at').eq('collection','memberNotifications').eq('data->>memberId',String(identity.member.id)).order('created_at',{ascending:false}).limit(100);
       if(result.error)throw result.error;
-      const notifications=(result.data||[]).map(function(row){const d=row.data||{};return {id:String(row.record_id),type:String(d.type||'account'),title:String(d.title||'Account update').slice(0,120),message:String(d.message||'There is an update to your ICF membership.').slice(0,500),createdAt:d.createdAt||row.created_at||null,read:d.read===true,readAt:d.readAt||null};});
+      const notifications=(result.data||[]).map(function(row){const d=row.data||{};return {id:String(row.record_id),type:String(d.type||'account'),title:String(d.title||'Account update').slice(0,120),message:String(d.message||'There is an update to your ICF membership.').slice(0,500),createdAt:d.createdAt||row.created_at||null,actorName:String(d.actorName||'ICF Administrator').slice(0,120),read:d.read===true,readAt:d.readAt||null};});
       res.set('Cache-Control','no-store, private');
       res.json({notifications:notifications,unreadCount:notifications.filter(function(n){return !n.read;}).length,memberStatus:String(identity.member.status||'unknown')});
     }catch(error){console.error('Member notifications read failed:',error.message);fail(res,503,'Could not load your notifications.');}
