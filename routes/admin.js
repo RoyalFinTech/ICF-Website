@@ -94,7 +94,8 @@ module.exports = function registerAdminRoutes(app, deps) {
       const read=await db().from('app_records').select('data').eq('collection','adminNotificationReads').eq('record_id',userId).maybeSingle();
       if(read.error)throw read.error;
       const readData=read.data&&read.data.data||{};
-      const baselineAt=readData.baselineAt||new Date().toISOString();
+      // Include a recent lookback on first use so a message submitted shortly before the administrator opens the bell is not silently hidden.
+      const baselineAt=readData.baselineAt||new Date(Date.now()-24*60*60*1000).toISOString();
       const readIds=new Set(Array.isArray(readData.readIds)?readData.readIds:[]);
       if(!readData.baselineAt){
         const savedBaseline=await db().from('app_records').upsert({collection:'adminNotificationReads',record_id:userId,data:{readIds:Array.from(readIds),baselineAt:baselineAt},updated_at:new Date().toISOString()},{onConflict:'collection,record_id'});
