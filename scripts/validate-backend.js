@@ -143,6 +143,9 @@ if (!givingAdminSource.includes('saveIcfGivingSettings(false)') ||
     !givingAppSource.includes("giving:['super_admin']")) throw new Error('Giving finance controls must provide private draft, explicit publication and Super Admin-only navigation.');
 
 
+const adminNotificationSource = fs.readFileSync(path.join(__dirname, '..', 'routes/admin.js'), 'utf8');
+if (!adminNotificationSource.includes('Date.now()-24*60*60*1000') || !adminNotificationSource.includes("app.get('/api/admin/notifications'")) throw new Error('First-time admin notification views must include recent submissions rather than suppressing them at the first visit.');
+
 const memberNotificationSource = fs.readFileSync(path.join(__dirname, '..', 'routes/public.js'), 'utf8');
 const memberAdminSource = fs.readFileSync(path.join(__dirname, '..', 'routes/admin.js'), 'utf8');
 const memberUiSource = fs.readFileSync(path.join(__dirname, '..', 'js/member-directory.js'), 'utf8');
