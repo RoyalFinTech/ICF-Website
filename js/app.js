@@ -1391,7 +1391,7 @@ function adminMembersHTML(){
       '<button class="btn btn-sm btn-outline" style="margin-top:6px" onclick="saveMemberChurchRoles(\''+adminEscapeHtml(m.id)+'\')">Save roles</button>'+
       (!directoryAllowed?'<div class="text-xs text-dim">Member consent is required before public display.</div>':'')+'</td>'+
       '<td class="text-dim text-sm">'+fmtDate(m.joinedAt)+'</td>'+
-      '<td><button class="btn btn-sm btn-danger" onclick="deleteRecord(\'members\',\''+adminEscapeHtml(m.id)+'\')">Delete</button></td>'+
+      '<td>'+(m.memberNotificationPending?'<div class="text-xs" style="color:var(--amber);margin-bottom:5px">Membership notice pending</div><button class="btn btn-sm btn-outline" onclick="retryMemberNotification(\''+adminEscapeHtml(m.id)+'\')">Retry notice</button>':'')+'<button class="btn btn-sm btn-danger" onclick="deleteRecord(\'members\',\''+adminEscapeHtml(m.id)+'\')">Delete</button></td>'+
     '</tr>';
   }).join('');
   return '<div>'+
@@ -1498,6 +1498,14 @@ function adminCSHTML(s){return adminSettingsHTMLFull();}
 async function updatePrayerStatus(id,s){const a=DB.get('prayers',[]),i=a.find(p=>p.id===id);if(i){i.status=s;const result=await DB.set('prayers',a);if(result&&result.ok===false)return;toast('Status updated','','success')}}
 async function updateBaptismStatus(id,s){const a=DB.get('baptisms',[]),i=a.find(b=>b.id===id);if(i){i.status=s;const result=await DB.set('baptisms',a);if(result&&result.ok===false)return;toast('Status updated','','success')}}
 async function updateMemberStatus(id,s){const a=DB.get('members',[]),i=a.find(m=>m.id===id);if(i){i.status=s;const result=await DB.set('members',a);if(result&&result.ok===false)return;toast('Member status updated','','success')}}
+async function retryMemberNotification(id){
+  if(!window.ICFAdminRequest){toast('Retry unavailable','The secure admin service is not ready. Refresh and try again.','error');return;}
+  try{
+    const result=await window.ICFAdminRequest('/admin/members/'+encodeURIComponent(id)+'/notifications/retry',{method:'POST',body:{}},45000);
+    if(window.ICFAdminReload)await window.ICFAdminReload();
+    toast(result.delivered?'Member notification delivered':'No pending notification','The member record has been refreshed from the server.','success');
+  }catch(error){toast('Notification still pending',error.message||'Please retry.','error');}
+}
 function filterMembersTable(s){
   const t=document.getElementById('members-table');if(!t)return;
   t.querySelectorAll('tbody tr').forEach(r=>{
