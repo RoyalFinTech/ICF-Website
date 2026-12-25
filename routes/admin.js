@@ -173,9 +173,28 @@ module.exports = function registerAdminRoutes(app, deps) {
     try{
       const record=normalizeRecord(req.body);
       if(record.id!==recordId)return fail(res,400,'Record ID does not match the URL.');
+      let previousMember=null;
+      if(collection==='members'){
+        const previous=await db().from('app_records').select('data').eq('collection','members').eq('record_id',recordId).maybeSingle();
+        if(previous.error)throw previous.error;
+        previousMember=previous.data&&previous.data.data||null;
+      }
       const saved=await db().from('app_records').upsert({collection:collection,record_id:recordId,data:record,updated_at:new Date().toISOString()},{onConflict:'collection,record_id'}).select('data').single();
       if(saved.error)throw saved.error;
-      res.json({record:saved.data.data});
+      let memberNotificationCreated=false;
+      if(collection==='members'&&previousMember&&previousMember.authUserId&&previousMember.status!==record.status&&['approved','suspended'].includes(String(record.status||''))){
+        const approved=record.status==='approved';
+        const notice={id:crypto.randomUUID(),memberId:String(record.id),type:approved?'membership_approved':'membership_suspended',
+          title:approved?'Your ICF membership has been approved':'Your ICF membership status has changed',
+          message:approved?'Your membership application has been approved. You can now sign in to your ICF member account.':'Your membership is currently suspended. Please contact the ICF church office for assistance.',
+          createdAt:new Date().toISOString(),read:false,actorName:String(req.identity.admin.display_name||req.identity.user.email||'ICF Administrator').slice(0,120)};
+        try{
+          const noticeSaved=await db().from('app_records').insert({collection:'memberNotifications',record_id:notice.id,data:notice});
+          if(noticeSaved.error)throw noticeSaved.error;
+          memberNotificationCreated=true;
+        }catch(notificationError){console.error('Member status notification could not be stored:',notificationError.message);}
+      }
+      res.json({record:saved.data.data,memberNotificationCreated:memberNotificationCreated});
     }catch(error){console.error('Record save failed:',error.message);fail(res,503,'Could not save this record. Please retry.');}
   });
   app.delete('/api/admin/records/:collection/:recordId', requireStorage, requireAdmin, async function (req,res) {
