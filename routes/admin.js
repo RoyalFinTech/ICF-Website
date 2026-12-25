@@ -138,6 +138,7 @@ module.exports = function registerAdminRoutes(app, deps) {
       ids.add(id);
       const saved=await db().from('app_records').upsert({collection:'adminNotificationReads',record_id:userId,data:{readIds:Array.from(ids).slice(-2000),baselineAt:(current.data&&current.data.data&&current.data.data.baselineAt)||new Date().toISOString()},updated_at:new Date().toISOString()},{onConflict:'collection,record_id'});
       if(saved.error)throw saved.error;
+      res.set('Cache-Control','no-store, private');
       res.json({read:true,id:id});
     } catch(error) {
       console.error('Admin notification update failed:',error.message);
