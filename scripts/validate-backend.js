@@ -146,6 +146,7 @@ if (!givingAdminSource.includes('saveIcfGivingSettings(false)') ||
 const memberNotificationSource = fs.readFileSync(path.join(__dirname, '..', 'routes/public.js'), 'utf8');
 const memberAdminSource = fs.readFileSync(path.join(__dirname, '..', 'routes/admin.js'), 'utf8');
 const memberUiSource = fs.readFileSync(path.join(__dirname, '..', 'js/member-directory.js'), 'utf8');
+const memberAdminUiSource = fs.readFileSync(path.join(__dirname, '..', 'js/app.js'), 'utf8');
 if (!memberNotificationSource.includes("app.get('/api/member/notifications'") ||
     !memberNotificationSource.includes("app.post('/api/member/notifications/read'") ||
     !memberNotificationSource.includes("authClient().auth.getUser(token)")) throw new Error('Member notification endpoints must authenticate the Supabase user.');
@@ -154,8 +155,8 @@ if (!memberNotificationSource.includes("eq('data->>memberId',String(identity.mem
 if (!memberAdminSource.includes("collection==='members'&&previousMember&&previousMember.authUserId") ||
     !memberAdminSource.includes("collection:'memberNotifications'")) throw new Error('Member approval and suspension changes must create private notifications.');
 if (!memberAdminSource.includes("/api/admin/members/:memberId/notifications/retry") ||
-    !memberUiSource.includes("Retry notice") ||
-    !memberUiSource.includes("retryMemberNotification") ||
+    !memberAdminUiSource.includes("Retry notice") ||
+    !memberAdminUiSource.includes("retryMemberNotification") ||
     !fs.readFileSync(path.join(__dirname, '..', 'js/api-bridge.js'), 'utf8').includes("Re-read the server")) {
   throw new Error('Pending member notifications must be visible, retryable and reconciled against the server after a failed save.');
 }
