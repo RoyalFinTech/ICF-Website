@@ -188,7 +188,19 @@ async function endLive(){
   var ending=session,serverConfirmed=false,recordingWarning='';
   try{
     if(ending){
-      if(cloudRecording&&['starting','active','stopping'].includes(cloudRecording.status)){msg('Requesting cloud recording finalization…','warning');try{var recordingSaved=await stopCloudRecording();if(recordingSaved===false)recordingWarning=' Cloud MP4 is still processing and will need archive recovery; the live room will now be closed.';}catch(recordError){recordingWarning=' Cloud recording finalization needs recovery: '+recordError.message;}}
+      if(cloudRecording&&['starting','active','stopping'].includes(cloudRecording.status)){
+        msg('Requesting cloud recording finalization…','warning');
+        try{
+          var recordingSaved=await stopCloudRecording();
+          if(recordingSaved===false){
+            msg('The MP4 is still processing. The broadcast remains live so recording finalization can finish. Retry Stop & Save before ending the service.','warning');
+            return;
+          }
+        }catch(recordError){
+          msg('The cloud MP4 could not yet be verified. The broadcast remains live to protect the recording. Retry Stop & Save or use archive recovery before ending the service. '+recordError.message,'error');
+          return;
+        }
+      }
       msg('Closing the public broadcast and disconnecting all live participants…','warning');
       var result=await req('/admin/broadcast/sessions/'+ending.id+'/end','POST',{});
       serverConfirmed=!!result.ended;
