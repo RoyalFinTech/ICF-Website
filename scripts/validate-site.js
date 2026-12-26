@@ -10,7 +10,7 @@ if ((html.split(royalFinTechLink).length - 1) !== 2) throw new Error('Expected c
 if (!html.includes('target="_blank" rel="noopener noreferrer"')) throw new Error('RoyalFinTech credit links must open safely in a new tab.');
 if (html !== checkedIn) throw new Error('index.html is stale. Run npm run build:site and commit the generated file.');
 const homeTemplate = fs.readFileSync(path.join(ROOT, 'views/pages/home.html'), 'utf8');
-if (/<button\\b[^>]*\\bhref=/i.test(homeTemplate)) throw new Error('Homepage buttons must not use invalid href attributes; use anchors for navigation or buttons for actions.');
+if (/<button\b[^>]*\bhref=/i.test(homeTemplate)) throw new Error('Homepage buttons must not use invalid href attributes; use anchors for navigation or buttons for actions.');
 const requiredPages = ['home','about','services','events','prayers','baptisms','contact','giving','login','signup','admin-login','admin-portal','sermons','gallery','announcements','membership','workers','member-profile','church-directory','password-reset','email-confirmed'];
 for (const page of requiredPages) if (!html.includes('id="page-' + page + '"')) throw new Error('Missing page: ' + page);
 for (const asset of ['favicon.png','css/site.css','js/hero-slider.js','js/splash.js','js/app.js','js/admin-modules.js','js/api-bridge.js','js/ui-repair.js','js/country-data.js','js/nationality-picker.js','js/member-directory.js','js/worship-studio.js','js/worship-viewer.js','live.html','congregation-output.html','camera.html','js/camera-join.js','js/live-status.js','icf-logo-transparent.png','church-worship-service.jpg','church-mummy-prayer.jpg','church-baptism-group.jpg','membership-statement.pdf','workers-manual.pdf']) {
