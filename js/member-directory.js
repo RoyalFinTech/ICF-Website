@@ -47,14 +47,14 @@ window.loadMemberNotifications=function(){
   host.innerHTML='';
   var head=document.createElement('div');head.className='member-notifications-head';
   var title=document.createElement('div'),h=document.createElement('h3'),sub=document.createElement('p'),count=document.createElement('span');
-  h.textContent='My Notifications';sub.textContent='Private updates about your ICF membership.';
+  h.textContent='Messages & Account Updates';sub.textContent='Official private updates from ICF Gambia. Open each message to read it, then mark it as read.';
   count.className='member-notification-count';count.textContent=unread>99?'99+':String(unread);count.setAttribute('aria-label',unread+' unread notifications');
   title.appendChild(h);title.appendChild(sub);head.appendChild(title);head.appendChild(count);host.appendChild(head);
   if(!items.length){var empty=document.createElement('p');empty.className='member-notifications-empty';empty.textContent='You have no notifications yet.';host.appendChild(empty);return;}
   items.forEach(function(item){
    var article=document.createElement('article');article.className='member-notification-item '+(item.read?'is-read':'is-unread');
    var body=document.createElement('div'),strong=document.createElement('strong'),message=document.createElement('p'),date=document.createElement('small'),actor=document.createElement('small');
-   strong.textContent=item.title;message.textContent=item.message;date.textContent=item.createdAt?new Date(item.createdAt).toLocaleString():'';actor.textContent='Updated by '+String(item.actorName||'ICF Administrator');
+   strong.textContent=item.title;message.textContent=item.message;date.textContent=item.createdAt?new Date(item.createdAt).toLocaleString():'';actor.textContent='Sent by '+String(item.actorName||'ICF Gambia Administration');
    body.appendChild(strong);body.appendChild(message);body.appendChild(date);body.appendChild(actor);article.appendChild(body);
    if(!item.read){var button=document.createElement('button');button.type='button';button.className='btn btn-outline btn-sm';button.textContent='Mark as read';button.addEventListener('click',function(){window.markMemberNotificationRead(item.id);});article.appendChild(button);}
    host.appendChild(article);
