@@ -6,7 +6,7 @@ function refreshMemberSession(){
  var refreshToken=localStorage.getItem('icf_member_refresh_token')||'';
  if(!refreshToken)return Promise.reject(new Error('Your member session expired. Please sign in again.'));
  return fetch('/api/auth/member-refresh',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({refreshToken:refreshToken})}).then(function(r){return r.json().then(function(d){if(!r.ok)throw new Error(d.error||'Your session expired.');return d;});}).then(function(d){
-  localStorage.setItem('icf_member_token',d.access_token);localStorage.setItem('icf_member_refresh_token',d.refresh_token||refreshToken);localStorage.setItem('icf_member_token_expires_at',String(d.expires_at||''));if(d.user)localStorage.setItem('icf_member_user',JSON.stringify(d.user));return d.access_token;
+  localStorage.setItem('icf_member_token',d.access_token);localStorage.setItem('icf_member_refresh_token',d.refresh_token||refreshToken);localStorage.setItem('icf_member_token_expires_at',String(d.expires_at||''));if(d.user)localStorage.setItem('icf_member_user',JSON.stringify(d.user));window.dispatchEvent(new Event('icf:member-session-updated'));return d.access_token;
  }).catch(function(e){clearMemberSession();throw e;});
 }
 function api(path,options,retried){
