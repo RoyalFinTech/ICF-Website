@@ -164,8 +164,14 @@ if (!memberNotificationSource.includes("app.get('/api/member/notifications'") ||
     !memberNotificationSource.includes("authClient().auth.getUser(token)")) throw new Error('Member notification endpoints must authenticate the Supabase user.');
 if (!memberNotificationSource.includes("eq('data->>memberId',String(identity.member.id))") ||
     !memberNotificationSource.includes("String(data.memberId)!==String(identity.member.id)")) throw new Error('Member notifications must be isolated to the authenticated member.');
-if (!memberAdminSource.includes("collection==='members'&&previousMember&&previousMember.authUserId") ||
-    !memberAdminSource.includes("collection:'memberNotifications'")) throw new Error('Member approval and suspension changes must create private notifications.');
+const atomicMemberMigration = fs.readFileSync(path.join(__dirname, '..', 'supabase/migrations/20261226130000_atomic_member_notifications.sql'), 'utf8');
+if (!memberAdminSource.includes("rpc('admin_update_member_with_notification'") ||
+    !memberAdminSource.includes("rpc('admin_deliver_pending_member_notification'") ||
+    !atomicMemberMigration.includes('for update') ||
+    !atomicMemberMigration.includes('admin_update_member_with_notification') ||
+    !atomicMemberMigration.includes('admin_deliver_pending_member_notification') ||
+    !atomicMemberMigration.includes('on conflict (collection,record_id) do nothing') ||
+    !atomicMemberMigration.includes('revoke all on function')) throw new Error('Member status changes and pending notification retries must be serialized and idempotent in PostgreSQL.');
 if (!memberAdminSource.includes("/api/admin/members/:memberId/notifications/retry") ||
     !memberAdminUiSource.includes("Retry notice") ||
     !memberAdminUiSource.includes("retryMemberNotification") ||
