@@ -141,7 +141,7 @@ if (!adminModules.includes('window.exportChurchRecords')) {
 const adminModuleSource = fs.readFileSync(path.join(ROOT, 'js/admin-modules.js'), 'utf8');
 if (!adminModuleSource.includes("status:'draft',savedAt:new Date().toISOString()") ||
     !adminModuleSource.includes('No email was sent. Connect an approved email delivery provider') ||
-    !adminModuleSource.includes('Draft History')) {
+    !adminModuleSource.includes('Saved drafts') || !adminModuleSource.includes('Email Drafts — not sent')) {
   throw new Error('Email administration must not claim delivery when no provider is configured.');
 }
 if (!adminModuleSource.includes("themeMode:'dark'")) {
