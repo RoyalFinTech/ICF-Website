@@ -204,10 +204,10 @@ function adminAnnouncementsHTML(){
               '<button class="btn btn-sm btn-danger" onclick="deleteRecord(\'announcements\',\''+a.id+'\')">Delete</button>'+
             '</div>'+
           '</div>'+
-          '<div style="font-weight:700;margin-top:9px;font-size:1rem">'+a.title+'</div>'+
+          '<div style="font-weight:700;margin-top:9px;font-size:1rem">'+adminEscapeHtml(a.title)+'</div>'+
           '<div class="text-xs text-dim">Published '+fmtDate(a.createdAt)+(a.expiry?' · Expires '+fmtDate(a.expiry):' · No expiry')+'</div>'+
         '</div>'+
-        '<div class="card-body"><p class="text-dim text-sm" style="line-height:1.7">'+a.content+'</p></div>'+
+        '<div class="card-body"><p class="text-dim text-sm" style="line-height:1.7;white-space:pre-wrap">'+adminEscapeHtml(a.content)+'</p></div>'+
       '</div>').join('')+
       (announcements.length?'':'<div class="empty-state"><div class="empty-state-emoji">📢</div><h3>No announcements yet</h3><p>Create your first announcement above.</p></div>')+
     '</div>'+
@@ -224,6 +224,71 @@ async function saveAnnouncement(){
   renderAdminSection('announcements');
   toast('Announcement published 📢','It is now visible on the website.','success');
  }
+
+/* ── CHURCH COMMUNICATIONS CENTRE ───────────── */
+function adminCommunicationsHTML(){
+  const members=DB.get('members',[]).filter(function(m){return m&&m.authUserId;}).slice().sort(function(a,b){return String(a.name||a.fullName||'').localeCompare(String(b.name||b.fullName||''));});
+  const announcements=DB.get('announcements',[]).slice().sort(function(a,b){return String(b.createdAt||'').localeCompare(String(a.createdAt||''));});
+  const options=members.map(function(m){return '<option value="'+adminEscapeHtml(m.id)+'">'+adminEscapeHtml(m.name||m.fullName||m.email||'ICF Member')+' · '+adminEscapeHtml(m.status||'unknown')+'</option>';}).join('');
+  const cards=announcements.slice(0,10).map(function(a){
+    const state=a.published===false?'Draft':(a.publishAt&&new Date(a.publishAt)>new Date()?'Scheduled':(a.expiry&&new Date(a.expiry)<new Date()?'Expired':'Published'));
+    return '<article class="card"><div class="card-body"><div class="flex items-center justify-between flex-wrap gap-2"><strong>'+adminEscapeHtml(a.title||'Untitled notice')+'</strong><span class="badge '+(state==='Published'?'badge-green':'badge-yellow')+'">'+state+'</span></div><p class="text-sm text-dim" style="white-space:pre-wrap;overflow-wrap:anywhere;margin:8px 0">'+adminEscapeHtml(a.content||'')+'</p><small class="text-xs text-dim">'+adminEscapeHtml(a.category||'Church update')+' · '+adminEscapeHtml(a.createdAt?fmtDate(a.createdAt):'Date unavailable')+'</small></div></article>';
+  }).join('');
+  return '<div><div class="admin-section-head"><div><h2 class="section-title">💬 Communications Centre</h2><p class="text-sm text-dim">Send clear updates to the public website or a private message to one member’s ICF inbox.</p></div></div>'+
+  '<div class="grid-2" style="align-items:start;margin-top:16px">'+
+  '<section class="card"><div class="card-header"><strong>📢 Public website announcement</strong><p class="text-xs text-dim">Everyone visiting the public ICF website can see published announcements.</p></div><div class="card-body">'+
+  '<div class="form-group"><label class="form-label" for="comm-public-title">Headline *</label><input class="form-input" id="comm-public-title" maxlength="120" placeholder="Example: Sunday worship service update"/></div>'+
+  '<div class="form-group"><label class="form-label" for="comm-public-content">Message for the congregation *</label><textarea class="form-textarea" id="comm-public-content" rows="6" maxlength="3000" placeholder="Explain what is happening, who it concerns, the date or time, and what members or visitors should do next."></textarea><small class="text-xs text-dim">Use simple, respectful language. Include dates, times and contact details when relevant.</small></div>'+
+  '<div class="form-row"><div class="form-group"><label class="form-label">Notice type</label><select class="form-select" id="comm-public-category"><option>General church update</option><option>Service information</option><option>Event announcement</option><option>Urgent notice</option><option>Pastoral message</option></select></div><div class="form-group"><label class="form-label">Importance</label><select class="form-select" id="comm-public-priority"><option value="low">General</option><option value="medium" selected>Important</option><option value="high">Urgent</option></select></div></div>'+
+  '<div class="form-row"><div class="form-group"><label class="form-label">Publish from (optional)</label><input class="form-input" type="datetime-local" id="comm-public-publish-at"/><small class="text-xs text-dim">Leave blank to publish immediately.</small></div><div class="form-group"><label class="form-label">Hide after (optional)</label><input class="form-input" type="date" id="comm-public-expiry"/></div></div>'+
+  '<div class="form-group"><label class="form-label">Publication status</label><select class="form-select" id="comm-public-state"><option value="published">Publish / schedule on public website</option><option value="draft">Save as draft (not public)</option></select></div>'+
+  '<button class="btn btn-primary btn-full" type="button" onclick="saveCommunicationsAnnouncement()">Save announcement</button><p class="text-xs text-dim" style="margin-top:9px">Success is shown only after the server confirms the save.</p></div></section>'+
+  '<section class="card"><div class="card-header"><strong>👤 Private message to one member</strong><p class="text-xs text-dim">Only the selected member can read this in their signed-in ICF account.</p></div><div class="card-body">'+
+  '<div class="form-group"><label class="form-label" for="comm-member-id">Choose member *</label><select class="form-select" id="comm-member-id"><option value="">Select a member with an ICF sign-in account</option>'+options+'</select><small class="text-xs text-dim">Members without a linked sign-in account cannot receive private inbox messages.</small></div>'+
+  '<div class="form-group"><label class="form-label">Subject *</label><input class="form-input" id="comm-member-title" maxlength="120" placeholder="Example: Update about your membership application"/></div>'+
+  '<div class="form-group"><label class="form-label">Message *</label><textarea class="form-textarea" id="comm-member-message" rows="6" maxlength="1200" placeholder="Address the member respectfully. Explain the update and what they should do next, if anything."></textarea><small class="text-xs text-dim">10–1,200 characters. Avoid unnecessary sensitive information.</small></div>'+
+  '<button class="btn btn-blue btn-full" type="button" onclick="sendCommunicationsMemberMessage()" '+(members.length?'':'disabled')+'>Send to member inbox</button><p class="text-xs text-dim" style="margin-top:9px">This is an in-app message only. It does not send email or SMS.</p></div></section></div>'+
+  '<section style="margin-top:22px"><h3 class="section-title" style="font-size:1.1rem;margin-bottom:12px">Recent public announcements</h3><div class="grid-2">'+(cards||'<div class="empty-state"><p>No announcements have been created yet.</p></div>')+'</div></section>'+
+  '<section style="margin-top:22px"><div class="flex items-center justify-between flex-wrap gap-2"><h3 class="section-title" style="font-size:1.1rem">Recent private member messages</h3><button type="button" class="btn btn-outline btn-sm" onclick="loadMemberMessageHistory()">Refresh history</button></div><div id="comm-member-history" class="grid-2" style="margin-top:12px"><p class="text-sm text-dim">Loading message history…</p></div></section></div>';
+}
+async function saveCommunicationsAnnouncement(){
+  const el=function(id){return document.getElementById(id);};
+  const title=String(el('comm-public-title').value||'').trim(),content=String(el('comm-public-content').value||'').trim();
+  if(title.length<3||title.length>120){toast('Headline needs attention','Enter a headline between 3 and 120 characters.','error');return;}
+  if(content.length<10||content.length>3000){toast('Announcement needs more detail','Write a clear message between 10 and 3,000 characters.','error');return;}
+  const raw=String(el('comm-public-publish-at').value||''),expiry=String(el('comm-public-expiry').value||''),published=el('comm-public-state').value==='published';
+  let publishAt='';if(raw){const date=new Date(raw);if(isNaN(date.getTime())){toast('Invalid publish date','Choose a valid publication date and time.','error');return;}publishAt=date.toISOString();}
+  if(expiry&&publishAt&&new Date(expiry+'T23:59:59')<new Date(publishAt)){toast('Check the dates','Expiry must be after publication.','error');return;}
+  const user=JSON.parse(_store.getItem('icf_admin_user')||'{}');
+  const item={id:uid(),title:title,content:content,category:el('comm-public-category').value,priority:el('comm-public-priority').value,published:published,publishAt:publishAt,expiry:expiry,createdAt:new Date().toISOString(),createdBy:user.name||'ICF Administrator'};
+  const result=await DB.push('announcements',item);if(result&&result.ok===false)return;
+  toast(published?'Announcement saved':'Draft saved',published?(publishAt&&new Date(publishAt)>new Date()?'The announcement is scheduled and will appear at the selected time.':'The announcement is now public.'):'The draft is saved and is not visible to the public.','success');
+  renderAdminSection('communications');
+}
+async function sendCommunicationsMemberMessage(){
+  const el=function(id){return document.getElementById(id);};
+  const memberId=String(el('comm-member-id').value||''),title=String(el('comm-member-title').value||'').trim(),message=String(el('comm-member-message').value||'').trim();
+  if(!memberId){toast('Choose a member','Select the ICF member who should receive this message.','error');return;}
+  if(title.length<3||title.length>120){toast('Subject needs attention','Enter a subject between 3 and 120 characters.','error');return;}
+  if(message.length<10||message.length>1200){toast('Message needs more detail','Write a message between 10 and 1,200 characters.','error');return;}
+  const button=document.querySelector('button[onclick="sendCommunicationsMemberMessage()"]');if(button){button.disabled=true;button.textContent='Saving to member inbox…';}
+  try{
+    const result=await window.ICFAdminRequest('/admin/member-notifications',{method:'POST',body:{memberId:memberId,title:title,message:message}},20000);
+    if(!result||result.saved!==true||!result.notification)throw new Error('The server did not confirm that the member inbox message was saved.');
+    el('comm-member-title').value='';el('comm-member-message').value='';
+    toast('Message saved to member inbox','The member can read this private message after signing in. No email or SMS was sent.','success');
+    window.loadMemberMessageHistory();
+  }catch(error){toast('Message not sent',error.message||'The message was not confirmed as saved. Please retry.','error');}
+  finally{if(button){button.disabled=false;button.textContent='Send to member inbox';}}
+}
+window.loadMemberMessageHistory=async function(){
+  const host=document.getElementById('comm-member-history');if(!host)return;
+  host.textContent='Loading private member message history…';
+  try{
+    const result=await window.ICFAdminRequest('/admin/member-notifications',{method:'GET'},20000),items=Array.isArray(result.notifications)?result.notifications:[];
+    host.innerHTML=items.length?items.slice(0,30).map(function(n){return '<article class="card"><div class="card-body"><div class="flex items-center justify-between flex-wrap gap-2"><strong>'+adminEscapeHtml(n.title)+'</strong><span class="badge '+(n.read?'badge-green':'badge-yellow')+'">'+(n.read?'Read by member':'Unread')+'</span></div><p class="text-sm text-dim" style="margin:7px 0">To: '+adminEscapeHtml(n.memberName)+' '+(n.memberEmail?'· '+adminEscapeHtml(n.memberEmail):'')+'</p><p class="text-sm" style="white-space:pre-wrap;overflow-wrap:anywhere">'+adminEscapeHtml(n.message)+'</p><small class="text-xs text-dim">Sent to inbox by '+adminEscapeHtml(n.actorName)+' · '+adminEscapeHtml(n.createdAt?new Date(n.createdAt).toLocaleString():'Date unavailable')+'</small></div></article>';}).join(''):'<div class="empty-state"><p>No private member messages have been sent yet.</p></div>';
+  }catch(error){host.textContent='Message history could not be loaded. '+(error.message||'Please retry.');}
+};
 
 /* ── EMAIL NOTIFICATIONS MODULE ─────────────── */
 function adminNewsletterHTML(){
