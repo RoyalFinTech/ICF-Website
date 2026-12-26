@@ -189,7 +189,7 @@ module.exports = function registerAdminRoutes(app, deps) {
       }
       const saved=await db().from('app_records').upsert({collection:collection,record_id:recordId,data:record,updated_at:new Date().toISOString()},{onConflict:'collection,record_id'}).select('data').single();
       if(saved.error)throw saved.error;
-
+      res.json({record:saved.data.data,memberNotificationCreated:false});
     }catch(error){console.error('Record save failed:',error.message);fail(res,503,'Could not save this record. Please retry.');}
   });
   app.post('/api/admin/members/:memberId/notifications/retry', requireStorage, requireAdmin, async function(req,res) {
