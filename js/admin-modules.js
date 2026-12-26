@@ -265,17 +265,19 @@ async function saveCommunicationsAnnouncement(){
   toast(published?'Announcement saved':'Draft saved',published?(publishAt&&new Date(publishAt)>new Date()?'The announcement is scheduled and will appear at the selected time.':'The announcement is now public.'):'The draft is saved and is not visible to the public.','success');
   renderAdminSection('communications');
 }
+var pendingMemberMessageRequestId='',pendingMemberMessageFingerprint='';
 async function sendCommunicationsMemberMessage(){
   const el=function(id){return document.getElementById(id);};
   const memberId=String(el('comm-member-id').value||''),title=String(el('comm-member-title').value||'').trim(),message=String(el('comm-member-message').value||'').trim();
   if(!memberId){toast('Choose a member','Select the ICF member who should receive this message.','error');return;}
   if(title.length<3||title.length>120){toast('Subject needs attention','Enter a subject between 3 and 120 characters.','error');return;}
   if(message.length<10||message.length>1200){toast('Message needs more detail','Write a message between 10 and 1,200 characters.','error');return;}
+  const fingerprint=memberId+'|'+title+'|'+message;if(fingerprint!==pendingMemberMessageFingerprint||!pendingMemberMessageRequestId){pendingMemberMessageFingerprint=fingerprint;pendingMemberMessageRequestId=window.crypto&&window.crypto.randomUUID?window.crypto.randomUUID():'xxxxxxxx-xxxx-4xxx-yxxx-xxxxxxxxxxxx'.replace(/[xy]/g,function(c){var r=Math.random()*16|0;return(c==='x'?r:(r&3|8)).toString(16);});}
   const button=document.querySelector('button[onclick="sendCommunicationsMemberMessage()"]');if(button){button.disabled=true;button.textContent='Saving to member inbox…';}
   try{
-    const result=await window.ICFAdminRequest('/admin/member-notifications',{method:'POST',body:{memberId:memberId,title:title,message:message}},20000);
+    const result=await window.ICFAdminRequest('/admin/member-notifications',{method:'POST',body:{memberId:memberId,title:title,message:message,requestId:pendingMemberMessageRequestId}},20000);
     if(!result||result.saved!==true||!result.notification)throw new Error('The server did not confirm that the member inbox message was saved.');
-    el('comm-member-title').value='';el('comm-member-message').value='';
+    el('comm-member-title').value='';el('comm-member-message').value='';pendingMemberMessageRequestId='';pendingMemberMessageFingerprint='';
     toast('Message saved to member inbox','The member can read this private message after signing in. No email or SMS was sent.','success');
     window.loadMemberMessageHistory();
   }catch(error){toast('Message not sent',error.message||'The message was not confirmed as saved. Please retry.','error');}
