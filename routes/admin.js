@@ -128,6 +128,7 @@ module.exports = function registerAdminRoutes(app, deps) {
         'member.approved':'A member account was approved.',
         'member.suspended':'A member account was suspended.',
         'member.updated':'A member profile or membership record was updated.',
+        'member.notification.sent':'A private message was saved to a member’s ICF inbox.',
         'member.deleted':'A member record was deleted.',
         'media.uploaded':'A new media file was uploaded.',
         'administrator.access.granted':'Administrator access was granted.',
@@ -146,6 +147,7 @@ module.exports = function registerAdminRoutes(app, deps) {
         const action=String(row.action||''),resource=String(row.resource_type||''),details=row.details||{};
         if(action==='church_record.updated'&&['announcements','media'].includes(String(details.collection||resource)))return false;
         if(['super_admin'].includes(role))return true;
+        if(action==='member.notification.sent')return ['super_admin','senior_pastor'].includes(role);
         if(action.indexOf('member.')===0)return ['senior_pastor','junior_pastor'].includes(role);
         if(action==='media.uploaded')return role==='media_admin';
         if(action.indexOf('broadcast.')===0||action.indexOf('worship.hymn.')===0)return ['media_admin','worship_admin'].includes(role);
@@ -154,7 +156,8 @@ module.exports = function registerAdminRoutes(app, deps) {
       }).map(row=>{
         const action=String(row.action||'admin.action'),details=row.details||{},actor=String(row.actor_name||'An ICF administrator');
         let section='dashboard';
-        if(action.indexOf('member.')===0)section='members';
+        if(action==='member.notification.sent')section='communications';
+        else if(action.indexOf('member.')===0)section='members';
         else if(action==='media.uploaded')section='media';
         else if(action.indexOf('broadcast.')===0||action.indexOf('worship.hymn.')===0)section='livestream';
         else if(String(row.resource_type||'')==='announcements'||details.collection==='announcements')section='announcements';
