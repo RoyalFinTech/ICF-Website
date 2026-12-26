@@ -197,24 +197,12 @@ module.exports = function registerAdminRoutes(app, deps) {
     if(!memberId||memberId.length>150)return fail(res,400,'Invalid member ID.');
     if(!canAccessCollection(req.identity.admin.role,'members','write'))return fail(res,403,'Your administrator role cannot manage members.');
     try{
-      const found=await db().from('app_records').select('data').eq('collection','members').eq('record_id',memberId).maybeSingle();
-      if(found.error)throw found.error;
-      if(!found.data)return fail(res,404,'Member not found.');
-      const member=found.data.data||{},pending=member.memberNotificationPending;
-      if(!pending){res.set('Cache-Control','no-store, private');return res.json({delivered:false,pending:false});}
-      if(String(pending.memberId)!==memberId||!pending.id)return fail(res,409,'The pending member notification is invalid. Contact the system administrator.');
-      const existing=await db().from('app_records').select('record_id').eq('collection','memberNotifications').eq('record_id',String(pending.id)).maybeSingle();
-      if(existing.error)throw existing.error;
-      if(!existing.data){
-        const inserted=await db().from('app_records').insert({collection:'memberNotifications',record_id:String(pending.id),data:pending});
-        if(inserted.error)throw inserted.error;
-      }
-      const completed=Object.assign({},member);
-      delete completed.memberNotificationPending;
-      const saved=await db().from('app_records').upsert({collection:'members',record_id:memberId,data:completed,updated_at:new Date().toISOString()},{onConflict:'collection,record_id'}).select('data').single();
-      if(saved.error)throw saved.error;
+      const delivered=await db().rpc('admin_deliver_pending_member_notification',{p_member_id:memberId});
+      if(delivered.error)throw delivered.error;
+      const result=delivered.data||{};
+      if(result.found===false)return fail(res,404,'Member not found.');
       res.set('Cache-Control','no-store, private');
-      res.json({delivered:true,pending:false,member:saved.data.data});
+      res.json({delivered:result.delivered===true,pending:result.pending===true,member:result.member||null});
     }catch(error){
       console.error('Member notification retry failed:',error.message);
       fail(res,503,'The member notification is still pending. Please retry.');
