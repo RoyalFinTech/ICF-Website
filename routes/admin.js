@@ -203,7 +203,8 @@ module.exports = function registerAdminRoutes(app, deps) {
   });
   app.post('/api/admin/member-notifications', requireStorage, requireAdmin, requireAdminPermission('manage_member_notifications'), async function(req,res) {
     try {
-      const body=req.body||{},memberId=String(body.memberId||'').trim(),title=String(body.title||'').trim(),message=String(body.message||'').trim();
+      const body=req.body||{},memberId=String(body.memberId||'').trim(),title=String(body.title||'').trim(),message=String(body.message||'').trim(),requestId=String(body.requestId||'').trim();
+      if(!/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(requestId))return fail(res,400,'This message request is invalid. Please refresh the form and try again.');
       if(!memberId||memberId.length>150)return fail(res,400,'Choose the member who should receive this message.');
       if(title.length<3||title.length>120)return fail(res,400,'Enter a clear subject between 3 and 120 characters.');
       if(message.length<10||message.length>1200)return fail(res,400,'Write a message between 10 and 1,200 characters so the member understands the update.');
@@ -212,10 +213,13 @@ module.exports = function registerAdminRoutes(app, deps) {
       const member=found.data&&found.data.data;
       if(!member)return fail(res,404,'The selected member could not be found. Refresh the member list and try again.');
       if(!member.authUserId)return fail(res,409,'This member does not yet have a linked sign-in account, so a private inbox message cannot be delivered.');
-      const noticeId=crypto.randomUUID(),createdAt=new Date().toISOString();
-      const notice={id:noticeId,memberId:String(member.id||memberId),type:'direct_message',title:title,message:message,actorName:String(req.identity.admin.display_name||req.identity.user.email||'ICF Administrator').slice(0,120),createdAt:createdAt,read:false,channel:'member_inbox'};
+      const noticeId=requestId,createdAt=new Date().toISOString(),ownerId=String(member.id||memberId);
+      const existing=await db().from('app_records').select('data').eq('collection','memberNotifications').eq('record_id',noticeId).maybeSingle();
+      if(existing.error)throw existing.error;
+      if(existing.data&&existing.data.data){const prior=existing.data.data;if(String(prior.memberId)!==ownerId||prior.type!=='direct_message'||String(prior.title)!==title||String(prior.message)!==message)return fail(res,409,'This message request ID has already been used for different content. Refresh the form and try again.');res.set('Cache-Control','no-store, private');return res.status(200).json({saved:true,duplicate:true,notification:{id:noticeId,memberId:ownerId,memberName:String(member.name||member.fullName||'ICF Member').slice(0,120),title:title,createdAt:prior.createdAt||null},delivery:{memberInbox:'saved',email:'not_sent',push:'not_configured'}});}
+      const notice={id:noticeId,memberId:ownerId,type:'direct_message',title:title,message:message,actorName:String(req.identity.admin.display_name||req.identity.user.email||'ICF Administrator').slice(0,120),createdAt:createdAt,read:false,channel:'member_inbox'};
       const saved=await db().from('app_records').insert({collection:'memberNotifications',record_id:noticeId,data:notice,updated_at:createdAt}).select('record_id').single();
-      if(saved.error)throw saved.error;
+      if(saved.error){if(saved.error.code==='23505'){const retry=await db().from('app_records').select('data').eq('collection','memberNotifications').eq('record_id',noticeId).maybeSingle();const prior=retry.data&&retry.data.data;if(prior&&String(prior.memberId)===ownerId&&prior.type==='direct_message'&&String(prior.title)===title&&String(prior.message)===message){res.set('Cache-Control','no-store, private');return res.status(200).json({saved:true,duplicate:true,notification:{id:noticeId,memberId:ownerId,memberName:String(member.name||member.fullName||'ICF Member').slice(0,120),title:title,createdAt:prior.createdAt||null},delivery:{memberInbox:'saved',email:'not_sent',push:'not_configured'}});}}throw saved.error;}
       res.set('Cache-Control','no-store, private');
       res.status(201).json({saved:true,notification:{id:noticeId,memberId:notice.memberId,memberName:String(member.name||member.fullName||'ICF Member').slice(0,120),title:title,createdAt:createdAt},delivery:{memberInbox:'saved',email:'not_sent',push:'not_configured'}});
     } catch(error) {
