@@ -296,10 +296,10 @@ function adminNewsletterHTML(){
   const members=DB.get('members',[]).filter(m=>m.status==='approved'&&m.email);
 
   return '<div>'+
-    '<h2 class="section-title" style="margin-bottom:20px">📧 Email Notifications</h2>'+
+    '<h2 class="section-title" style="margin-bottom:20px">📧 Email Drafts — not sent</h2>'+
     '<div class="grid-2" style="margin-bottom:24px">'+
       '<div class="card">'+
-        '<div class="card-header"><div class="font-bold">✉️ Compose Email Draft</div></div>'+
+        '<div class="card-header"><div class="font-bold">✉️ Prepare an email draft</div></div>'+
         '<div class="card-body">'+
           '<div class="form-group"><label class="form-label">Recipients</label>'+
             '<select class="form-select" id="em-recipients">'+
@@ -329,7 +329,7 @@ function adminNewsletterHTML(){
           '</div>'+
         '</div>'+
         '<div class="card">'+
-          '<div class="card-header"><div class="font-bold">📜 Draft History</div></div>'+
+          '<div class="card-header"><div class="font-bold">📜 Saved drafts</div></div>'+
           '<div style="max-height:280px;overflow-y:auto">'+
             (history.length?history.map(h=>'<div style="padding:11px 16px;border-bottom:1px solid var(--border2)">'+
               '<div class="font-semibold text-sm">'+h.subject+'</div>'+
