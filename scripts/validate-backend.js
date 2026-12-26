@@ -156,7 +156,7 @@ const memberUiSource = fs.readFileSync(path.join(__dirname, '..', 'js/member-dir
 const memberAdminUiSource = fs.readFileSync(path.join(__dirname, '..', 'js/app.js'), 'utf8');
 const memberSchemaSource = fs.readFileSync(path.join(__dirname, '..', 'supabase/schema.sql'), 'utf8');
 const memberSchemaMigration = fs.readFileSync(path.join(__dirname, '..', 'supabase/migrations/20261226120000_allow_private_member_notifications.sql'), 'utf8');
-const collectionDeclaration = (serverSource.match(/const COLLECTIONS = \\[([^\\]]+)\\]/) || [])[1] || '';
+const collectionDeclaration = (serverSource.split('const COLLECTIONS = [')[1] || '').split('];')[0];
 if (!memberSchemaSource.includes("'memberNotifications'") || !memberSchemaMigration.includes("'memberNotifications'")) throw new Error('The database schema and migration must allow private member notification records.');
 if (collectionDeclaration.includes('memberNotifications')) throw new Error('Private member notifications must not be exposed through general administrator collection reads.');
 if (!memberNotificationSource.includes("app.get('/api/member/notifications'") ||
