@@ -144,6 +144,7 @@ module.exports = function registerAdminRoutes(app, deps) {
       };
       const auditItems=(audit.data||[]).filter(row=>{
         const action=String(row.action||''),resource=String(row.resource_type||''),details=row.details||{};
+        if(action==='media.uploaded'||(action==='church_record.updated'&&['announcements','media'].includes(String(details.collection||resource))))return false;
         if(['super_admin'].includes(role))return true;
         if(action.indexOf('member.')===0)return ['senior_pastor','junior_pastor'].includes(role);
         if(action==='media.uploaded')return role==='media_admin';
@@ -172,7 +173,7 @@ module.exports = function registerAdminRoutes(app, deps) {
   // Private member messages are stored only in the authenticated member's inbox.
   app.get('/api/admin/member-notifications', requireStorage, requireAdmin, requireAdminPermission('manage_member_notifications'), async function(req,res) {
     try {
-      const result=await db().from('app_records').select('record_id,data,created_at').eq('collection','memberNotifications').order('created_at',{ascending:false}).limit(100);
+      const result=await db().from('app_records').select('record_id,data,created_at') .eq('collection','memberNotifications').eq('data->>type','direct_message').order('created_at',{ascending:false}).limit(100);
       if(result.error)throw result.error;
       const memberIds=Array.from(new Set((result.data||[]).map(row=>String((row.data||{}).memberId||'')).filter(Boolean)));
       const profiles=await Promise.all(memberIds.map(async id=>{
