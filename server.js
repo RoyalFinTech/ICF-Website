@@ -301,10 +301,14 @@ app.use('/api/admin', function (req, res, next) {
     else if (/\/broadcast\/sessions\/[^/]+\/recording\/stop$/.test(route)) action = 'broadcast.recording.stopped';
     else if (/\/broadcast\/sessions\/[^/]+\/overlay$/.test(route)) action = 'broadcast.overlay.updated';
     else if (/\/broadcast\/hymns(?:\/[^/]+)?$/.test(route)) action = req.method === 'DELETE' ? 'worship.hymn.deleted' : 'worship.hymn.created';
+    else if (/\/member-notifications$/.test(route) && req.method === 'POST') action = 'member.notification.sent';
     else if (/\/broadcast\/config$/.test(route)) action = 'broadcast.configuration.updated';
     else if (route.indexOf('/broadcast/') !== -1) action = 'broadcast.action';
     else if (route.indexOf('/uploads') !== -1) action = 'media.uploaded';
     const details = { method: req.method, route: route, collection: collection, recordId: recordId, responseStatus: res.statusCode };
+    if (collection === 'members' && req.body) details.memberName = String(req.body.name || req.body.fullName || '').slice(0, 120);
+    if (collection === 'announcements' && req.body) details.title = String(req.body.title || '').slice(0, 120);
+    if (action === 'member.notification.sent' && req.body) { details.memberId = String(req.body.memberId || '').slice(0, 150); details.title = String(req.body.title || '').slice(0, 120); }
     db().from('admin_audit_logs').insert({
       actor_user_id: req.identity.user.id,
       actor_email: String(req.identity.user.email || '').slice(0, 254),
