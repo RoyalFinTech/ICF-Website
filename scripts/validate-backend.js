@@ -39,13 +39,14 @@ if (!adminRouteSource.includes("requireAdminPermission('manage_member_notificati
 if (!adminRouteSource.includes('New item added to the media gallery') || !adminRouteSource.includes('New prayer request received') || !adminRouteSource.includes('Public announcement created') || !adminRouteSource.includes('admin_audit_logs')) throw new Error('Admin notification feed must cover church requests, announcements, media, and administrator activity.');
 const commsUiSource = fs.readFileSync(path.join(__dirname, '..', 'js/admin-modules.js'), 'utf8');
 if (!commsUiSource.includes('Communications Centre') || !commsUiSource.includes('saveCommunicationsAnnouncement') || !commsUiSource.includes('sendCommunicationsMemberMessage') || !commsUiSource.includes('This is an in-app message only. It does not send email or SMS.')) throw new Error('Admin communications centre must support public announcements and private member inbox messages with clear delivery wording.');
+if (!notificationUiSource.includes("fetch('/api/member/notifications'") || !notificationUiSource.includes("fetch('/api/member/notifications/read'") || !notificationUiSource.includes("icf:member-session-updated")) throw new Error('Public notification bell must include the signed-in member inbox and refresh after session changes.');
 const publicAnnouncementsSource = fs.readFileSync(path.join(__dirname, '..', 'routes/public.js'), 'utf8');
 if (!publicAnnouncementsSource.includes('item.published!==false') || !publicAnnouncementsSource.includes('publishAt<=now')) throw new Error('Draft and future-scheduled announcements must not be exposed to public visitors.');
 
 if (!adminRouteSource.includes("callLiveKitEgress('ListEgress'") || !adminRouteSource.includes('HeadObjectCommand') || !adminRouteSource.includes("status:'completed'")) throw new Error('Cloud recording completion must be confirmed by LiveKit and verified in private storage.');
 if (adminRouteSource.includes("if(!file)throw new Error('LiveKit completed without reporting an MP4 file result.')")) throw new Error('Cloud recording must verify the Backblaze object even when LiveKit omits optional file metadata.');
 const serverSource = fs.readFileSync(path.join(__dirname, '..', 'server.js'), 'utf8');
-const auditEvents = ['broadcast.session.started','broadcast.session.ended','broadcast.recording.started','broadcast.recording.stopped','broadcast.overlay.updated','worship.hymn.created','worship.hymn.deleted'];
+const auditEvents = ['broadcast.session.started','broadcast.session.ended','broadcast.recording.started','broadcast.recording.stopped','broadcast.overlay.updated','member.notification.sent','worship.hymn.created','worship.hymn.deleted'];
 if (!auditEvents.every(function (event) { return serverSource.includes(event); })) throw new Error('Broadcast, recording, overlay, and worship mutations must have distinct audit event types.');
 
 if (!serverSource.includes("app.use('/api/admin', function (req, res, next)") ||
