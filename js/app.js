@@ -1709,6 +1709,7 @@ document.addEventListener('DOMContentLoaded',()=>{
   });
   function refresh(){var now=records().filter(function(x){return x.type!=='member'}).map(function(x){return x.id});if(!ready){try{localStorage.setItem(storageKey,JSON.stringify(now))}catch(_){}ready=true}paint();loadPrivate()}
   window.addEventListener('icf:data-ready',refresh);
+  window.addEventListener('icf:member-session-updated',loadPrivate);
   window.addEventListener('icf:page-changed',paint);
   document.addEventListener('visibilitychange',function(){if(!document.hidden){paint();loadPrivate()}});
   window.setInterval(function(){paint();loadPrivate()},60000);
