@@ -104,7 +104,9 @@ module.exports = function registerAdminRoutes(app, deps) {
         {collection:'baptisms',type:'baptism',title:'New baptism request received',section:'baptisms',roles:['super_admin','senior_pastor','junior_pastor']},
         {collection:'members',type:'member',title:'New member registration received',section:'members',roles:['super_admin','senior_pastor','junior_pastor']},
         {collection:'announcements',type:'announcement',title:'Public announcement created',section:'announcements',roles:['super_admin','senior_pastor','media_admin']},
-        {collection:'media',type:'media',title:'New item added to the media gallery',section:'media',roles:['super_admin','media_admin']}
+        {collection:'media',type:'media',title:'New item added to the media gallery',section:'media',roles:['super_admin','media_admin']},
+        {collection:'events',type:'event',title:'New church event added',section:'events',roles:['super_admin','senior_pastor','junior_pastor']},
+        {collection:'sermons',type:'sermon',title:'New sermon added',section:'sermons',roles:['super_admin','senior_pastor','media_admin']}
       ];
       const available=sources.filter(item=>item.roles.includes(role));
       const rows=await Promise.all(available.map(async source=>{
@@ -118,6 +120,8 @@ module.exports = function registerAdminRoutes(app, deps) {
           else if(source.type==='baptism')detail=(name||'A visitor')+' submitted a baptism booking'+(d.preferredDate?' for '+String(d.preferredDate):'')+'. Review the request and follow up with the person.';
           else if(source.type==='member')detail=(name||'A new applicant')+' submitted a membership application. Review the details and update the membership status when ready.';
           else if(source.type==='announcement')detail='“'+String(d.title||'Untitled announcement')+'”'+(d.published===false?' was saved as a draft.':' was added to the public announcements list.');
+          else if(source.type==='event')detail='“'+String(d.title||'Untitled event')+'” was added to the church events list'+(d.date?' for '+String(d.date):'')+(d.location?' at '+String(d.location):'')+'. Review the event details.';
+          else if(source.type==='sermon')detail='“'+String(d.title||'Untitled sermon')+'”'+(d.published===false?' was saved as a draft.':' was added to the sermon library.')+(d.preacher?' Preacher: '+String(d.preacher)+'.':'');
           else detail=String(d.title||d.alt||d.description||'A new gallery item was uploaded.')+' Review the item in Media Gallery.';
           return {id:source.type+':'+String(row.record_id),sourceId:String(row.record_id),type:source.type,title:source.title,message:detail.replace(/\s+/g,' ').trim().slice(0,320),actorName:String(d.createdBy||d.updatedBy||'').slice(0,120),createdAt:d.createdAt||row.created_at||null,section:source.section};
         });
@@ -145,7 +149,7 @@ module.exports = function registerAdminRoutes(app, deps) {
       };
       const auditItems=(audit.data||[]).filter(row=>{
         const action=String(row.action||''),resource=String(row.resource_type||''),details=row.details||{};
-        if(action==='church_record.updated'&&['announcements','media'].includes(String(details.collection||resource)))return false;
+        if(action==='church_record.updated'&&['announcements','media','events','sermons'].includes(String(details.collection||resource)))return false;
         if(['super_admin'].includes(role))return true;
         if(action==='member.notification.sent')return ['super_admin','senior_pastor'].includes(role);
         if(action.indexOf('member.')===0)return ['senior_pastor','junior_pastor'].includes(role);
@@ -223,7 +227,7 @@ module.exports = function registerAdminRoutes(app, deps) {
   app.post('/api/admin/notifications/read', requireStorage, requireAdmin, async function(req,res) {
     try {
       const userId=String(req.identity.user.id||''), id=String((req.body||{}).id||'').slice(0,220);
-      if(!id||! /^(message|prayer|baptism|member|announcement|media|admin):[A-Za-z0-9_-]{1,180}$/.test(id))return fail(res,400,'Invalid notification.');
+      if(!id||! /^(message|prayer|baptism|member|announcement|media|event|sermon|admin):[A-Za-z0-9_-]{1,180}$/.test(id))return fail(res,400,'Invalid notification.');
       const current=await db().from('app_records').select('data').eq('collection','adminNotificationReads').eq('record_id',userId).maybeSingle();
       if(current.error)throw current.error;
       const ids=new Set(Array.isArray(current.data&&current.data.data&&current.data.data.readIds)?current.data.data.readIds:[]);
