@@ -154,6 +154,11 @@ const memberNotificationSource = fs.readFileSync(path.join(__dirname, '..', 'rou
 const memberAdminSource = fs.readFileSync(path.join(__dirname, '..', 'routes/admin.js'), 'utf8');
 const memberUiSource = fs.readFileSync(path.join(__dirname, '..', 'js/member-directory.js'), 'utf8');
 const memberAdminUiSource = fs.readFileSync(path.join(__dirname, '..', 'js/app.js'), 'utf8');
+const memberSchemaSource = fs.readFileSync(path.join(__dirname, '..', 'supabase/schema.sql'), 'utf8');
+const memberSchemaMigration = fs.readFileSync(path.join(__dirname, '..', 'supabase/migrations/20261226120000_allow_private_member_notifications.sql'), 'utf8');
+const collectionDeclaration = (serverSource.match(/const COLLECTIONS = \\[([^\\]]+)\\]/) || [])[1] || '';
+if (!memberSchemaSource.includes("'memberNotifications'") || !memberSchemaMigration.includes("'memberNotifications'")) throw new Error('The database schema and migration must allow private member notification records.');
+if (collectionDeclaration.includes('memberNotifications')) throw new Error('Private member notifications must not be exposed through general administrator collection reads.');
 if (!memberNotificationSource.includes("app.get('/api/member/notifications'") ||
     !memberNotificationSource.includes("app.post('/api/member/notifications/read'") ||
     !memberNotificationSource.includes("authClient().auth.getUser(token)")) throw new Error('Member notification endpoints must authenticate the Supabase user.');
