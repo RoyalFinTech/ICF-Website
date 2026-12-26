@@ -93,9 +93,10 @@ module.exports = function registerPublicRoutes(app, deps) {
           return project(item,['id','url','alt','title','category','eventLabel','type','libraryType','contentType','description']);
         });
         if (collection === 'announcements') records = records.filter(function (item) {
-          return !item.expiry || new Date(item.expiry) >= new Date();
+          const now=Date.now(),publishAt=item.publishAt?new Date(item.publishAt).getTime():0,expiry=item.expiry?new Date(item.expiry).getTime():0;
+          return item.published!==false && (!publishAt || publishAt<=now) && (!expiry || expiry>=now);
         }).map(function (item) {
-          return project(item,['id','priority','title','createdAt','expiry','content']);
+          return project(item,['id','priority','title','createdAt','publishAt','expiry','content','published','category']);
         });
         if (collection === 'livestream') records = records.map(function (item) {
           let youtubeUrl = '';
