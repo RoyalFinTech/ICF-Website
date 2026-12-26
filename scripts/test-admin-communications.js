@@ -13,6 +13,7 @@ const app = {};
 
 let member = { id:'member-123', name:'Test Member', email:'member@example.test', authUserId:'auth-123', status:'approved' };
 let inserted = null;
+const notificationStore = new Map();
 const historyRows = [{
   record_id:'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa',
   data:{ id:'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa', memberId:'member-123', type:'direct_message', title:'Membership update', message:'Please contact the church office.', actorName:'ICF Admin', createdAt:'2026-12-26T10:00:00.000Z', read:false },
@@ -34,9 +35,10 @@ function queryBuilder(table) {
     insert: function(value) { insertValue = value; inserted = value; return builder; },
     maybeSingle: async function() {
       if (table === 'app_records' && collection === 'members' && recordId === 'member-123') return { data:{ data:member }, error:null };
+      if (table === 'app_records' && collection === 'memberNotifications' && notificationStore.has(recordId)) return { data:{ data:notificationStore.get(recordId) }, error:null };
       return { data:null, error:null };
     },
-    single: async function() { return { data:{ record_id:insertValue.record_id }, error:null }; },
+    single: async function() { notificationStore.set(insertValue.record_id,insertValue.data); return { data:{ record_id:insertValue.record_id }, error:null }; },
     then: function(resolve,reject) {
       const data = table === 'app_records' && collection === 'memberNotifications' && type === 'direct_message' ? historyRows : [];
       return Promise.resolve({ data:data, error:null }).then(resolve,reject);
@@ -93,6 +95,13 @@ async function call(route,method,body) {
   assert.equal(inserted.data.type,'direct_message');
   assert.equal(inserted.data.memberId,'member-123');
   assert.equal(inserted.data.read,false);
+  result=await call('/api/admin/member-notifications','POST',{
+    memberId:'member-123', requestId:'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa', title:'Membership update',
+    message:'Please contact the church office to complete your membership details.'
+  });
+  assert.equal(result.statusCode,200,'A retry with the same request ID should return the original saved message.');
+  assert.equal(result.body.duplicate,true);
+  assert.equal(notificationStore.size,1,'Retry must not create a second private inbox message.');
 
   inserted=null;
   member={id:'member-123',name:'Test Member',email:'member@example.test',status:'pending'};
@@ -112,5 +121,5 @@ async function call(route,method,body) {
   assert.equal(result.body.notifications.length,1);
   assert.equal(result.body.notifications[0].memberName,'Test Member');
   assert.equal(result.body.notifications[0].title,'Membership update');
-  process.stdout.write('Admin communications tests passed: permissions, private inbox save, account-link validation, input validation and message history.\\n');
+  process.stdout.write('Admin communications tests passed: permissions, private inbox save, duplicate-safe retries, account-link validation, input validation and message history.\\n');
 })().catch(function(error){console.error(error);process.exitCode=1;});
