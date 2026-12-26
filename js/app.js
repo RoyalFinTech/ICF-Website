@@ -1311,7 +1311,7 @@ async function openIcfNotification(id){
   }
   const panel=document.getElementById('icf-notification-panel');if(panel)panel.style.display='none';
   const bell=document.getElementById('icf-notification-bell');if(bell)bell.setAttribute('aria-expanded','false');
-  const sections={message:'messages',prayer:'prayers',baptism:'baptisms',member:'members',announcement:'announcements',media:'media'};
+  const sections={message:'messages',prayer:'prayers',baptism:'baptisms',member:'members',announcement:'announcements',media:'media',event:'events',sermon:'sermons'};
   const section=sections[item.type]||item.section;if(section&&adminCanOpenSection(section))setAdminSection(section);
   refreshIcfNotifications();
 }
