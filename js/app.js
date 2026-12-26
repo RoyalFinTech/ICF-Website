@@ -1265,7 +1265,7 @@ function adminLogout(){
 
 /* ── Admin Portal ── */
 let adminSection='dashboard';
-const ADMIN_SECTION_ACCESS={dashboard:['super_admin','senior_pastor','junior_pastor','media_admin','worship_admin'],members:['super_admin','senior_pastor','junior_pastor'],prayers:['super_admin','senior_pastor','junior_pastor'],baptisms:['super_admin','senior_pastor','junior_pastor'],events:['super_admin','senior_pastor','junior_pastor'],sermons:['super_admin','senior_pastor','media_admin'],announcements:['super_admin','senior_pastor','media_admin'],media:['super_admin','media_admin'],livestream:['super_admin','media_admin','worship_admin'],administrators:['super_admin'],messages:['super_admin'],nationality:['super_admin'],language:['super_admin'],'theme-slider':['super_admin'],newsletter:['super_admin'],analytics:['super_admin'],settings:['super_admin'],giving:['super_admin']};
+const ADMIN_SECTION_ACCESS={dashboard:['super_admin','senior_pastor','junior_pastor','media_admin','worship_admin'],members:['super_admin','senior_pastor','junior_pastor'],prayers:['super_admin','senior_pastor','junior_pastor'],baptisms:['super_admin','senior_pastor','junior_pastor'],events:['super_admin','senior_pastor','junior_pastor'],sermons:['super_admin','senior_pastor','media_admin'],announcements:['super_admin','senior_pastor','media_admin'],media:['super_admin','media_admin'],livestream:['super_admin','media_admin','worship_admin'],administrators:['super_admin'],messages:['super_admin'],nationality:['super_admin'],language:['super_admin'],'theme-slider':['super_admin'],newsletter:['super_admin'],analytics:['super_admin'],settings:['super_admin'],giving:['super_admin'],communications:['super_admin','senior_pastor']};
 function adminCanOpenSection(section){const u=JSON.parse(_store.getItem('icf_admin_user')||'{}');return (ADMIN_SECTION_ACCESS[section]||[]).includes(String(u.role||''));}
 let icfAdminNotifications=[];
 let icfNotificationPoll=null;
@@ -1335,6 +1335,7 @@ function renderAdminSection(s){
     case 'sermons':c.innerHTML=adminSermonsHTML();break;
     case 'media':c.innerHTML=adminMediaHTML();break;
     case 'announcements':c.innerHTML=adminAnnouncementsHTML();break;
+    case 'communications':c.innerHTML=adminCommunicationsHTML();if(window.loadMemberMessageHistory)window.loadMemberMessageHistory();break;
     case 'theme-slider':c.innerHTML=icfThemeSettingsHTML();break;
     case 'newsletter':c.innerHTML=adminNewsletterHTML();break;
     case 'livestream':c.innerHTML=adminLivestreamHTML();if(window.initIcfWorshipStudio)window.initIcfWorshipStudio();break;
