@@ -83,7 +83,7 @@ async function call(route,method,body) {
 (async function() {
   assert.ok(permissions.includes('manage_member_notifications'),'Private messaging must be permission-gated.');
   let result=await call('/api/admin/member-notifications','POST',{
-    memberId:'member-123', title:'Membership update',
+    memberId:'member-123', requestId:'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa', title:'Membership update',
     message:'Please contact the church office to complete your membership details.'
   });
   assert.equal(result.statusCode,201);
@@ -97,7 +97,7 @@ async function call(route,method,body) {
   inserted=null;
   member={id:'member-123',name:'Test Member',email:'member@example.test',status:'pending'};
   result=await call('/api/admin/member-notifications','POST',{
-    memberId:'member-123', title:'Membership update',
+    memberId:'member-123', requestId:'bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb', title:'Membership update',
     message:'Please contact the church office to complete your membership details.'
   });
   assert.equal(result.statusCode,409);
