@@ -1291,7 +1291,10 @@ function renderIcfNotificationList(){
   if(!icfAdminNotifications.length){list.innerHTML='<div class="text-sm text-dim" style="padding:14px 4px">You are all caught up. New website messages and requests will appear here.</div>';return;}
   list.innerHTML=icfAdminNotifications.map(function(n){
     const unread=!n.read;
-    return '<button type="button" onclick="openIcfNotification(\''+icfNotificationEscape(n.id)+'\')" style="display:block;width:100%;text-align:left;padding:11px 9px;border:0;border-radius:9px;background:'+(unread?'rgba(212,175,55,.10)':'transparent')+';color:inherit;cursor:pointer;margin-bottom:5px"><span style="display:flex;align-items:center;gap:8px"><strong style="font-size:13px">'+icfNotificationEscape(n.title)+'</strong>'+(unread?'<span style="width:7px;height:7px;border-radius:50%;background:#d4af37;flex:0 0 7px"></span>':'')+'</span><span style="display:block;font-size:12px;opacity:.75;margin-top:4px">'+icfNotificationEscape(n.message||'Open to review')+'</span><span style="display:block;font-size:10px;opacity:.55;margin-top:4px">'+icfNotificationEscape(n.createdAt||'')+'</span></button>';
+    const date=n.createdAt?new Date(n.createdAt).toLocaleString():'Date unavailable';
+    const actor=n.actorName?' · By '+n.actorName:'';
+    const destination=n.section?('Open '+n.section.replace(/-/g,' ')):'Open details';
+    return '<button type="button" onclick="openIcfNotification(\\''+icfNotificationEscape(n.id)+'\\')" style="display:block;width:100%;text-align:left;padding:12px 10px;border:0;border-radius:9px;background:'+(unread?'rgba(212,175,55,.10)':'transparent')+';color:inherit;cursor:pointer;margin-bottom:6px"><span style="display:flex;align-items:center;gap:8px"><strong style="font-size:13px">'+icfNotificationEscape(n.title)+'</strong>'+(unread?'<span style="width:7px;height:7px;border-radius:50%;background:#d4af37;flex:0 0 7px"></span>':'')+'</span><span style="display:block;font-size:12px;line-height:1.55;opacity:.82;margin-top:5px">'+icfNotificationEscape(n.message||'Open to review this update.')+'</span><span style="display:block;font-size:10px;opacity:.62;margin-top:5px">'+icfNotificationEscape(date+actor)+'</span><span style="display:block;font-size:10px;color:var(--gold);margin-top:5px">'+icfNotificationEscape(destination)+' →</span></button>';
   }).join('');
 }
 function toggleIcfNotificationPanel(){
@@ -1308,8 +1311,8 @@ async function openIcfNotification(id){
   }
   const panel=document.getElementById('icf-notification-panel');if(panel)panel.style.display='none';
   const bell=document.getElementById('icf-notification-bell');if(bell)bell.setAttribute('aria-expanded','false');
-  const sections={message:'messages',prayer:'prayers',baptism:'baptisms',member:'members'};
-  const section=sections[item.type];if(section)setAdminSection(section);
+  const sections={message:'messages',prayer:'prayers',baptism:'baptisms',member:'members',announcement:'announcements',media:'media'};
+  const section=sections[item.type]||item.section;if(section&&adminCanOpenSection(section))setAdminSection(section);
   refreshIcfNotifications();
 }
 function initIcfNotifications(){
