@@ -7,6 +7,7 @@
       <div class="nav-brand-text">ICF Gambia<span>Solution Centre</span></div>
     </a>
     <div class="nav-auth-actions">
+      <button type="button" class="nav-auth-login icf-public-notification-bell" id="icf-public-notification-bell" aria-label="Open church notifications" aria-expanded="false" title="Church notifications">🔔<span id="icf-public-notification-count" style="display:none">0</span></button>
       <button type="button" class="nav-auth-login" onclick="navigate('login')">Login</button>
       <button type="button" class="nav-auth-signup" onclick="navigate('signup')">Sign Up</button>
       <button type="button" class="nav-hamburger" onclick="toggleMobileNav()" aria-label="Open menu" aria-controls="nav-mobile" aria-expanded="false"><span></span><span></span><span></span></button>
@@ -25,6 +26,7 @@
   </div>
 </nav>
 
+<div id="icf-public-notification-panel" class="icf-public-notification-panel" role="region" aria-label="Latest church updates" hidden><div class="icf-public-notification-head"><strong>Church notifications</strong><span class="icf-public-notification-subtitle">Public announcements and private member messages</span><button type="button" id="icf-public-notification-close" aria-label="Close updates">×</button></div><div id="icf-public-notification-list"><p>Loading updates…</p></div></div>
 <div class="nav-mobile" id="nav-mobile">
   <a onclick="navigate('home')">🏠 Home</a>
   <a onclick="navigate('about')">📖 About</a>
