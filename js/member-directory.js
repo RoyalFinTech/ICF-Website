@@ -25,13 +25,46 @@ window.renderMemberProfile=function(){
  host.innerHTML='<div class="card"><div class="card-body">Loading your profile…</div></div>';
  api('/member/profile').then(function(data){var m=data.member||{},roles=m.roles||[],country=window.ICFCountryData&&window.ICFCountryData.getCountry(m.nationalityCode),nationalityLabel=country?country.flag+' '+country.name:(m.nationality||'Not provided');
  host.innerHTML='<div class="card"><div class="card-body"><div class="flex items-center gap-3"><img class="member-profile-photo" src="'+esc(m.avatarUrl||'/icf-logo-transparent.png')+'" alt="Profile photo"/><div><h2>'+esc(m.name)+'</h2><p>'+esc(m.email)+'</p><span class="badge badge-green">'+esc(m.status)+'</span></div><button class="btn btn-outline btn-sm" style="margin-left:auto" onclick="doMemberLogout()">Sign out</button></div></div>'+
+ '<section class="card member-notifications-card" style="margin:14px 0"><div class="card-body"><div id="member-notifications"><p class="member-notifications-empty">Loading your notifications…</p></div></div></section>'+
  '<div class="member-profile-nationality"><strong>Nationality</strong><span>'+esc(nationalityLabel)+'</span></div><div class="member-profile-nationality"><strong>Email verification</strong><span>'+(m.emailVerified===true?'Verified':'Not verified yet')+'</span></div><div class="form-group" style="margin-top:18px"><label class="form-label">Profile photo</label><input class="form-input" type="file" id="member-avatar-file" accept="image/jpeg,image/png,image/webp"/><small>Image up to 5 MB.</small><button class="btn btn-outline btn-sm" onclick="uploadMyMemberAvatar()">Upload photo</button></div>'+
  '<div class="form-row"><div class="form-group"><label class="form-label">Phone</label><input class="form-input" id="member-profile-phone" value="'+esc(m.phone)+'"/></div><div class="form-group"><label class="form-label">Address</label><input class="form-input" id="member-profile-address" value="'+esc(m.address)+'"/></div></div>'+
  '<div class="form-group"><label class="form-label">Short biography</label><textarea class="form-textarea" id="member-profile-bio" maxlength="500">'+esc(m.bio)+'</textarea></div>'+
  '<div class="member-directory-optin"><label><input type="checkbox" id="member-public-profile" '+(m.publicProfileConsent&&m.directoryVisible?'checked':'')+'/> <strong>Show my profile in the public ICF member directory</strong></label><p class="text-xs text-dim">Only approved members who opt in can appear. Your name, photo, short biography and assigned roles will be visible publicly.</p></div><p><button class="btn btn-primary" onclick="saveMyMemberProfile()">Save profile & directory preference</button></p></div></div>'+
  '<div class="card" style="margin-top:14px"><div class="card-header"><strong>My Church Roles & Ministry Teams</strong></div><div class="card-body">'+roles.map(function(r){return '<span class="member-profile-role">'+esc(r.name)+'</span>';}).join('')+'<p class="text-xs text-dim">Your church roles are assigned by an ICF administrator.</p></div></div>';
- }).catch(function(e){host.innerHTML='<div class="icf-error-card"><strong>Profile unavailable</strong>'+esc(e.message)+'</div>';});
+  window.loadMemberNotifications();
+ }).catch(function(e){
+  host.innerHTML='<div class="icf-error-card"><strong>Member profile unavailable</strong>'+esc(e.message)+'</div>'+
+   '<section class="card member-notifications-card" style="margin:14px 0"><div class="card-body"><div id="member-notifications"><p class="member-notifications-empty">Checking your account notifications…</p></div></div></section>';
+  // Existing valid sessions can still retrieve a suspension/status notice even
+  // though profile editing and other approved-member features are blocked.
+  window.loadMemberNotifications();
+ });
 };
+window.loadMemberNotifications=function(){
+ var host=document.getElementById('member-notifications');if(!host)return;
+ api('/member/notifications').then(function(data){
+  var items=Array.isArray(data.notifications)?data.notifications:[],unread=Number(data.unreadCount)||0;
+  host.innerHTML='';
+  var head=document.createElement('div');head.className='member-notifications-head';
+  var title=document.createElement('div'),h=document.createElement('h3'),sub=document.createElement('p'),count=document.createElement('span');
+  h.textContent='My Notifications';sub.textContent='Private updates about your ICF membership.';
+  count.className='member-notification-count';count.textContent=unread>99?'99+':String(unread);count.setAttribute('aria-label',unread+' unread notifications');
+  title.appendChild(h);title.appendChild(sub);head.appendChild(title);head.appendChild(count);host.appendChild(head);
+  if(!items.length){var empty=document.createElement('p');empty.className='member-notifications-empty';empty.textContent='You have no notifications yet.';host.appendChild(empty);return;}
+  items.forEach(function(item){
+   var article=document.createElement('article');article.className='member-notification-item '+(item.read?'is-read':'is-unread');
+   var body=document.createElement('div'),strong=document.createElement('strong'),message=document.createElement('p'),date=document.createElement('small'),actor=document.createElement('small');
+   strong.textContent=item.title;message.textContent=item.message;date.textContent=item.createdAt?new Date(item.createdAt).toLocaleString():'';actor.textContent='Updated by '+String(item.actorName||'ICF Administrator');
+   body.appendChild(strong);body.appendChild(message);body.appendChild(date);body.appendChild(actor);article.appendChild(body);
+   if(!item.read){var button=document.createElement('button');button.type='button';button.className='btn btn-outline btn-sm';button.textContent='Mark as read';button.addEventListener('click',function(){window.markMemberNotificationRead(item.id);});article.appendChild(button);}
+   host.appendChild(article);
+  });
+ }).catch(function(error){host.textContent='Notifications are temporarily unavailable. '+error.message;});
+};
+window.markMemberNotificationRead=function(id){
+ api('/member/notifications/read',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({id:id})}).then(function(){window.loadMemberNotifications();}).catch(function(error){if(window.toast)toast('Notification not updated',error.message,'error');});
+};
+
 window.saveMyMemberProfile=function(){
  var data={phone:document.getElementById('member-profile-phone').value.trim(),address:document.getElementById('member-profile-address').value.trim(),bio:document.getElementById('member-profile-bio').value.trim(),publicProfileConsent:document.getElementById('member-public-profile').checked};
  api('/member/profile',{method:'PUT',headers:{'Content-Type':'application/json'},body:JSON.stringify(data)}).then(function(){if(window.toast)toast('Profile saved','','success');window.renderMemberProfile();}).catch(function(e){if(window.toast)toast('Save failed',e.message,'error');});

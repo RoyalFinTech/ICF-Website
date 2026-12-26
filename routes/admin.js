@@ -94,7 +94,8 @@ module.exports = function registerAdminRoutes(app, deps) {
       const read=await db().from('app_records').select('data').eq('collection','adminNotificationReads').eq('record_id',userId).maybeSingle();
       if(read.error)throw read.error;
       const readData=read.data&&read.data.data||{};
-      const baselineAt=readData.baselineAt||new Date().toISOString();
+      // Include a recent lookback on first use so a message submitted shortly before the administrator opens the bell is not silently hidden.
+      const baselineAt=readData.baselineAt||new Date(Date.now()-24*60*60*1000).toISOString();
       const readIds=new Set(Array.isArray(readData.readIds)?readData.readIds:[]);
       if(!readData.baselineAt){
         const savedBaseline=await db().from('app_records').upsert({collection:'adminNotificationReads',record_id:userId,data:{readIds:Array.from(readIds),baselineAt:baselineAt},updated_at:new Date().toISOString()},{onConflict:'collection,record_id'});
@@ -137,6 +138,7 @@ module.exports = function registerAdminRoutes(app, deps) {
       ids.add(id);
       const saved=await db().from('app_records').upsert({collection:'adminNotificationReads',record_id:userId,data:{readIds:Array.from(ids).slice(-2000),baselineAt:(current.data&&current.data.data&&current.data.data.baselineAt)||new Date().toISOString()},updated_at:new Date().toISOString()},{onConflict:'collection,record_id'});
       if(saved.error)throw saved.error;
+      res.set('Cache-Control','no-store, private');
       res.json({read:true,id:id});
     } catch(error) {
       console.error('Admin notification update failed:',error.message);
@@ -146,6 +148,7 @@ module.exports = function registerAdminRoutes(app, deps) {
 
   app.get('/api/admin/records', requireStorage, requireAdmin, async function (req,res) {
     try {
+      res.set('Cache-Control','no-store, private');
       const data = {};
       const allowedCollections = COLLECTIONS.filter(function (collection) { return canAccessCollection(req.identity.admin.role,collection,'read'); });
       const entries = await Promise.all(allowedCollections.map(async function (collection) {
@@ -161,7 +164,7 @@ module.exports = function registerAdminRoutes(app, deps) {
   app.get('/api/admin/records/:collection', requireStorage, requireAdmin, async function (req,res) {
     if (!validCollection(req.params.collection)) return fail(res,404,'Unknown record collection.');
     if (!canAccessCollection(req.identity.admin.role,req.params.collection,'read')) return fail(res,403,'Your administrator role cannot view this section.');
-    try { res.json(await readCollection(req.params.collection)); }
+    try { res.set('Cache-Control','no-store, private'); res.json(await readCollection(req.params.collection)); }
     catch (error) { console.error('Collection read failed:',error.message); fail(res,503,'Could not load records.'); }
   });
 
@@ -173,11 +176,39 @@ module.exports = function registerAdminRoutes(app, deps) {
     try{
       const record=normalizeRecord(req.body);
       if(record.id!==recordId)return fail(res,400,'Record ID does not match the URL.');
+      if(collection==='members'){
+        const atomic=await db().rpc('admin_update_member_with_notification',{
+          p_member_id:recordId,
+          p_member_data:record,
+          p_actor_name:String(req.identity.admin.display_name||req.identity.user.email||'ICF Administrator').slice(0,120)
+        });
+        if(atomic.error)throw atomic.error;
+        const result=atomic.data||{};
+        res.set('Cache-Control','no-store, private');
+        return res.json({record:result.record,memberNotificationCreated:result.memberNotificationCreated===true});
+      }
       const saved=await db().from('app_records').upsert({collection:collection,record_id:recordId,data:record,updated_at:new Date().toISOString()},{onConflict:'collection,record_id'}).select('data').single();
       if(saved.error)throw saved.error;
-      res.json({record:saved.data.data});
+      res.json({record:saved.data.data,memberNotificationCreated:false});
     }catch(error){console.error('Record save failed:',error.message);fail(res,503,'Could not save this record. Please retry.');}
   });
+  app.post('/api/admin/members/:memberId/notifications/retry', requireStorage, requireAdmin, async function(req,res) {
+    const memberId=String(req.params.memberId||'');
+    if(!memberId||memberId.length>150)return fail(res,400,'Invalid member ID.');
+    if(!canAccessCollection(req.identity.admin.role,'members','write'))return fail(res,403,'Your administrator role cannot manage members.');
+    try{
+      const delivered=await db().rpc('admin_deliver_pending_member_notification',{p_member_id:memberId});
+      if(delivered.error)throw delivered.error;
+      const result=delivered.data||{};
+      if(result.found===false)return fail(res,404,'Member not found.');
+      res.set('Cache-Control','no-store, private');
+      res.json({delivered:result.delivered===true,pending:result.pending===true,member:result.member||null});
+    }catch(error){
+      console.error('Member notification retry failed:',error.message);
+      fail(res,503,'The member notification is still pending. Please retry.');
+    }
+  });
+
   app.delete('/api/admin/records/:collection/:recordId', requireStorage, requireAdmin, async function (req,res) {
     const collection=req.params.collection, recordId=String(req.params.recordId||'');
     if(!validCollection(collection))return fail(res,404,'Unknown record collection.');

@@ -162,6 +162,44 @@ module.exports = function registerPublicRoutes(app, deps) {
       res.json({members:people});
     } catch(error){console.error('Public directory read failed:',error.message);fail(res,503,'The church directory is temporarily unavailable.');}
   });
+  // Private member inbox: identity is verified by Supabase Auth and every query is owner-scoped.
+  async function memberNotificationIdentity(req) {
+    const token=getBearer(req);
+    if(!token)return {error:'Please sign in to view your notifications.',status:401};
+    const checked=await authClient().auth.getUser(token);
+    if(checked.error||!checked.data||!checked.data.user)return {error:'Your member session has expired. Please sign in again.',status:401};
+    const result=await db().from('app_records').select('data').eq('collection','members').contains('data',{authUserId:checked.data.user.id}).maybeSingle();
+    if(result.error)throw result.error;
+    const member=result.data&&result.data.data;
+    if(!member)return {error:'No membership profile is linked to this account.',status:404};
+    return {user:checked.data.user,member:member};
+  }
+  app.get('/api/member/notifications',requireStorage,async function(req,res){
+    try{
+      const identity=await memberNotificationIdentity(req);
+      if(identity.error)return fail(res,identity.status,identity.error);
+      const result=await db().from('app_records').select('record_id,data,created_at').eq('collection','memberNotifications').eq('data->>memberId',String(identity.member.id)).order('created_at',{ascending:false}).limit(100);
+      if(result.error)throw result.error;
+      const notifications=(result.data||[]).map(function(row){const d=row.data||{};return {id:String(row.record_id),type:String(d.type||'account'),title:String(d.title||'Account update').slice(0,120),message:String(d.message||'There is an update to your ICF membership.').slice(0,500),createdAt:d.createdAt||row.created_at||null,actorName:String(d.actorName||'ICF Administrator').slice(0,120),read:d.read===true,readAt:d.readAt||null};});
+      res.set('Cache-Control','no-store, private');
+      res.json({notifications:notifications,unreadCount:notifications.filter(function(n){return !n.read;}).length,memberStatus:String(identity.member.status||'unknown')});
+    }catch(error){console.error('Member notifications read failed:',error.message);fail(res,503,'Could not load your notifications.');}
+  });
+  app.post('/api/member/notifications/read',requireStorage,async function(req,res){
+    try{
+      const identity=await memberNotificationIdentity(req);
+      if(identity.error)return fail(res,identity.status,identity.error);
+      const id=String((req.body||{}).id||'');
+      if(!/^[0-9a-f-]{36}$/i.test(id))return fail(res,400,'Invalid notification.');
+      const current=await db().from('app_records').select('data').eq('collection','memberNotifications').eq('record_id',id).maybeSingle();
+      if(current.error)throw current.error;
+      const data=current.data&&current.data.data;
+      if(!data||String(data.memberId)!==String(identity.member.id))return fail(res,404,'Notification not found.');
+      if(data.read!==true){data.read=true;data.readAt=new Date().toISOString();const saved=await db().from('app_records').upsert({collection:'memberNotifications',record_id:id,data:data,updated_at:new Date().toISOString()},{onConflict:'collection,record_id'});if(saved.error)throw saved.error;}
+      res.set('Cache-Control','no-store, private');res.json({read:true,id:id});
+    }catch(error){console.error('Member notification update failed:',error.message);fail(res,503,'Could not update this notification.');}
+  });
+
   app.get('/api/member/profile',requireStorage,async function(req,res){
     try{const identity=await memberIdentity(req);if(identity.error)return fail(res,identity.status,identity.error);res.json({member:await profileView(identity.member)});}
     catch(error){console.error('Member profile read failed:',error.message);fail(res,503,'Could not load your member profile.');}

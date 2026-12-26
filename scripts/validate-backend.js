@@ -24,6 +24,10 @@ for (const route of required) if (!seen.includes(route)) throw new Error('Backen
 const adminRouteSource = fs.readFileSync(path.join(__dirname, '..', 'routes/admin.js'), 'utf8');
 const notificationUiSource = fs.readFileSync(path.join(__dirname, '..', 'js/app.js'), 'utf8');
 const notificationPortalSource = fs.readFileSync(path.join(__dirname, '..', 'views/pages/admin-portal.html'), 'utf8');
+if (!notificationUiSource.includes('Notifications could not be refreshed') ||
+     !notificationUiSource.includes('Refreshing notifications…') ||
+     !notificationUiSource.includes('seen.push(item.dataset.updateId)') ||
+     notificationUiSource.includes('localStorage.setItem(storageKey,JSON.stringify(items.map(function(x){return x.id})))')) throw new Error('Notification bells must show refresh errors and mark public updates read individually, not on opening.');
 if (!notificationPortalSource.includes('id="icf-notification-bell"') ||
     !notificationPortalSource.includes('id="icf-notification-count"') ||
     !notificationUiSource.includes("ICFAdminRequest('/admin/notifications'") ||
@@ -141,3 +145,38 @@ if (!givingAdminSource.includes('saveIcfGivingSettings(false)') ||
     !givingAdminSource.includes('unpublishIcfGivingSettings') ||
     !givingAdminSource.includes("ICFAdminRequest('/admin/giving-settings'") ||
     !givingAppSource.includes("giving:['super_admin']")) throw new Error('Giving finance controls must provide private draft, explicit publication and Super Admin-only navigation.');
+
+
+const adminNotificationSource = fs.readFileSync(path.join(__dirname, '..', 'routes/admin.js'), 'utf8');
+if (!adminNotificationSource.includes('Date.now()-24*60*60*1000') || !adminNotificationSource.includes("app.get('/api/admin/notifications'")) throw new Error('First-time admin notification views must include recent submissions rather than suppressing them at the first visit.');
+
+const memberNotificationSource = fs.readFileSync(path.join(__dirname, '..', 'routes/public.js'), 'utf8');
+const memberAdminSource = fs.readFileSync(path.join(__dirname, '..', 'routes/admin.js'), 'utf8');
+const memberUiSource = fs.readFileSync(path.join(__dirname, '..', 'js/member-directory.js'), 'utf8');
+const memberAdminUiSource = fs.readFileSync(path.join(__dirname, '..', 'js/app.js'), 'utf8');
+const memberSchemaSource = fs.readFileSync(path.join(__dirname, '..', 'supabase/schema.sql'), 'utf8');
+const memberSchemaMigration = fs.readFileSync(path.join(__dirname, '..', 'supabase/migrations/20261226120000_allow_private_member_notifications.sql'), 'utf8');
+const collectionDeclaration = (serverSource.split('const COLLECTIONS = [')[1] || '').split('];')[0];
+if (!memberSchemaSource.includes("'memberNotifications'") || !memberSchemaMigration.includes("'memberNotifications'")) throw new Error('The database schema and migration must allow private member notification records.');
+if (collectionDeclaration.includes('memberNotifications')) throw new Error('Private member notifications must not be exposed through general administrator collection reads.');
+if (!memberNotificationSource.includes("app.get('/api/member/notifications'") ||
+    !memberNotificationSource.includes("app.post('/api/member/notifications/read'") ||
+    !memberNotificationSource.includes("authClient().auth.getUser(token)")) throw new Error('Member notification endpoints must authenticate the Supabase user.');
+if (!memberNotificationSource.includes("eq('data->>memberId',String(identity.member.id))") ||
+    !memberNotificationSource.includes("String(data.memberId)!==String(identity.member.id)")) throw new Error('Member notifications must be isolated to the authenticated member.');
+const atomicMemberMigration = fs.readFileSync(path.join(__dirname, '..', 'supabase/migrations/20261226130000_atomic_member_notifications.sql'), 'utf8');
+if (!memberAdminSource.includes("rpc('admin_update_member_with_notification'") ||
+    !memberAdminSource.includes("rpc('admin_deliver_pending_member_notification'") ||
+    !atomicMemberMigration.includes('for update') ||
+    !atomicMemberMigration.includes('admin_update_member_with_notification') ||
+    !atomicMemberMigration.includes('admin_deliver_pending_member_notification') ||
+    !atomicMemberMigration.includes('on conflict (collection,record_id) do nothing') ||
+    !atomicMemberMigration.includes('revoke all on function')) throw new Error('Member status changes and pending notification retries must be serialized and idempotent in PostgreSQL.');
+if (!memberAdminSource.includes("/api/admin/members/:memberId/notifications/retry") ||
+    !memberAdminUiSource.includes("Retry notice") ||
+    !memberAdminUiSource.includes("retryMemberNotification") ||
+    !fs.readFileSync(path.join(__dirname, '..', 'js/api-bridge.js'), 'utf8').includes("Re-read the server")) {
+  throw new Error('Pending member notifications must be visible, retryable and reconciled against the server after a failed save.');
+}
+if (!memberUiSource.includes("api('/member/notifications')") ||
+    !memberUiSource.includes('markMemberNotificationRead')) throw new Error('Member profile must display notifications and support marking them read.');
