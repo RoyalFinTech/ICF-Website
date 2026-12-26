@@ -169,6 +169,53 @@ module.exports = function registerAdminRoutes(app, deps) {
       fail(res,503,'Could not load notifications. Please refresh and try again.');
     }
   });
+  // Private member messages are stored only in the authenticated member's inbox.
+  app.get('/api/admin/member-notifications', requireStorage, requireAdmin, requireAdminPermission('manage_member_notifications'), async function(req,res) {
+    try {
+      const result=await db().from('app_records').select('record_id,data,created_at').eq('collection','memberNotifications').order('created_at',{ascending:false}).limit(100);
+      if(result.error)throw result.error;
+      const memberIds=Array.from(new Set((result.data||[]).map(row=>String((row.data||{}).memberId||'')).filter(Boolean)));
+      const profiles=await Promise.all(memberIds.map(async id=>{
+        const found=await db().from('app_records').select('data').eq('collection','members').eq('record_id',id).maybeSingle();
+        if(found.error)throw found.error;
+        const m=found.data&&found.data.data||{};
+        return [id,{name:String(m.name||m.fullName||'ICF Member').slice(0,120),email:String(m.email||'').slice(0,180)}];
+      }));
+      const lookup=new Map(profiles);
+      const notifications=(result.data||[]).map(row=>{
+        const d=row.data||{},member=lookup.get(String(d.memberId||''))||{};
+        return {id:String(row.record_id),memberId:String(d.memberId||''),memberName:member.name||'ICF Member',memberEmail:member.email||'',title:String(d.title||'Member update').slice(0,120),message:String(d.message||'').slice(0,1200),actorName:String(d.actorName||'ICF Administrator').slice(0,120),createdAt:d.createdAt||row.created_at||null,read:d.read===true,readAt:d.readAt||null};
+      });
+      res.set('Cache-Control','no-store, private');
+      res.json({notifications:notifications});
+    } catch(error) {
+      console.error('Private member message history failed:',error.message);
+      fail(res,503,'Could not load private member message history.');
+    }
+  });
+  app.post('/api/admin/member-notifications', requireStorage, requireAdmin, requireAdminPermission('manage_member_notifications'), async function(req,res) {
+    try {
+      const body=req.body||{},memberId=String(body.memberId||'').trim(),title=String(body.title||'').trim(),message=String(body.message||'').trim();
+      if(!memberId||memberId.length>150)return fail(res,400,'Choose the member who should receive this message.');
+      if(title.length<3||title.length>120)return fail(res,400,'Enter a clear subject between 3 and 120 characters.');
+      if(message.length<10||message.length>1200)return fail(res,400,'Write a message between 10 and 1,200 characters so the member understands the update.');
+      const found=await db().from('app_records').select('data').eq('collection','members').eq('record_id',memberId).maybeSingle();
+      if(found.error)throw found.error;
+      const member=found.data&&found.data.data;
+      if(!member)return fail(res,404,'The selected member could not be found. Refresh the member list and try again.');
+      if(!member.authUserId)return fail(res,409,'This member does not yet have a linked sign-in account, so a private inbox message cannot be delivered.');
+      const noticeId=crypto.randomUUID(),createdAt=new Date().toISOString();
+      const notice={id:noticeId,memberId:String(member.id||memberId),type:'direct_message',title:title,message:message,actorName:String(req.identity.admin.display_name||req.identity.user.email||'ICF Administrator').slice(0,120),createdAt:createdAt,read:false,channel:'member_inbox'};
+      const saved=await db().from('app_records').insert({collection:'memberNotifications',record_id:noticeId,data:notice,updated_at:createdAt}).select('record_id').single();
+      if(saved.error)throw saved.error;
+      res.set('Cache-Control','no-store, private');
+      res.status(201).json({saved:true,notification:{id:noticeId,memberId:notice.memberId,memberName:String(member.name||member.fullName||'ICF Member').slice(0,120),title:title,createdAt:createdAt},delivery:{memberInbox:'saved',email:'not_sent',push:'not_configured'}});
+    } catch(error) {
+      console.error('Private member message send failed:',error.message);
+      fail(res,503,'The private message could not be saved. Nothing has been confirmed as sent; please retry.');
+    }
+  });
+
   app.post('/api/admin/notifications/read', requireStorage, requireAdmin, async function(req,res) {
     try {
       const userId=String(req.identity.user.id||''), id=String((req.body||{}).id||'').slice(0,220);
