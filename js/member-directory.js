@@ -1,6 +1,7 @@
 (function(){
 'use strict';
 function esc(v){return String(v||'').replace(/[&<>"']/g,function(c){return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c];});}
+var memberNotificationPoll=null;
 function clearMemberSession(){['icf_member_token','icf_member_token_expires_at','icf_member_refresh_token','icf_member_user'].forEach(function(k){localStorage.removeItem(k);});}
 function refreshMemberSession(){
  var refreshToken=localStorage.getItem('icf_member_refresh_token')||'';
@@ -32,12 +33,16 @@ window.renderMemberProfile=function(){
  '<div class="member-directory-optin"><label><input type="checkbox" id="member-public-profile" '+(m.publicProfileConsent&&m.directoryVisible?'checked':'')+'/> <strong>Show my profile in the public ICF member directory</strong></label><p class="text-xs text-dim">Only approved members who opt in can appear. Your name, photo, short biography and assigned roles will be visible publicly.</p></div><p><button class="btn btn-primary" onclick="saveMyMemberProfile()">Save profile & directory preference</button></p></div></div>'+
  '<div class="card" style="margin-top:14px"><div class="card-header"><strong>My Church Roles & Ministry Teams</strong></div><div class="card-body">'+roles.map(function(r){return '<span class="member-profile-role">'+esc(r.name)+'</span>';}).join('')+'<p class="text-xs text-dim">Your church roles are assigned by an ICF administrator.</p></div></div>';
   window.loadMemberNotifications();
+  if(memberNotificationPoll)window.clearInterval(memberNotificationPoll);
+  memberNotificationPoll=window.setInterval(window.loadMemberNotifications,30000);
  }).catch(function(e){
   host.innerHTML='<div class="icf-error-card"><strong>Member profile unavailable</strong>'+esc(e.message)+'</div>'+
    '<section class="card member-notifications-card" style="margin:14px 0"><div class="card-body"><div id="member-notifications"><p class="member-notifications-empty">Checking your account notifications…</p></div></div></section>';
   // Existing valid sessions can still retrieve a suspension/status notice even
   // though profile editing and other approved-member features are blocked.
   window.loadMemberNotifications();
+  if(memberNotificationPoll)window.clearInterval(memberNotificationPoll);
+  memberNotificationPoll=window.setInterval(window.loadMemberNotifications,30000);
  });
 };
 window.loadMemberNotifications=function(){
@@ -53,9 +58,9 @@ window.loadMemberNotifications=function(){
   if(!items.length){var empty=document.createElement('p');empty.className='member-notifications-empty';empty.textContent='You have no notifications yet.';host.appendChild(empty);return;}
   items.forEach(function(item){
    var article=document.createElement('article');article.className='member-notification-item '+(item.read?'is-read':'is-unread');
-   var body=document.createElement('div'),strong=document.createElement('strong'),message=document.createElement('p'),date=document.createElement('small'),actor=document.createElement('small');
-   strong.textContent=item.title;message.textContent=item.message;date.textContent=item.createdAt?new Date(item.createdAt).toLocaleString():'';actor.textContent='Sent by '+String(item.actorName||'ICF Gambia Administration');
-   body.appendChild(strong);body.appendChild(message);body.appendChild(date);body.appendChild(actor);article.appendChild(body);
+   var body=document.createElement('div'),strong=document.createElement('strong'),kind=document.createElement('small'),message=document.createElement('p'),date=document.createElement('small'),actor=document.createElement('small');
+   strong.textContent=item.title;kind.textContent=item.type==='direct_message'?'Private message from the church':'Membership or account update';kind.className='member-notification-kind';message.textContent=item.message;message.style.whiteSpace='pre-wrap';date.textContent=item.createdAt?new Date(item.createdAt).toLocaleString():'';actor.textContent='Sent by '+String(item.actorName||'ICF Gambia Administration');
+   body.appendChild(strong);body.appendChild(kind);body.appendChild(message);body.appendChild(date);body.appendChild(actor);article.appendChild(body);
    if(!item.read){var button=document.createElement('button');button.type='button';button.className='btn btn-outline btn-sm';button.textContent='Mark as read';button.addEventListener('click',function(){window.markMemberNotificationRead(item.id);});article.appendChild(button);}
    host.appendChild(article);
   });
