@@ -1368,3 +1368,8 @@ body.icf-admin-active #main { padding-top:0; }
  #page-home .icf-hero-copy h1{font-size:clamp(35px,10vw,52px)}
 }
 @media(prefers-reduced-motion:reduce){#page-home .module-card,#page-home .icf-community-stats .stat-pill{transition:none}}
+
+.icf-public-notification-subtitle{display:block;margin-top:4px;color:#b7c8dc;font-size:10px;font-weight:500;line-height:1.45}
+#icf-public-notification-panel .icf-public-notification-head{align-items:flex-start}
+#icf-public-notification-panel .icf-public-notification-head button{flex:0 0 32px;width:32px;height:32px;border-radius:9px;background:rgba(255,255,255,.06)}
+@media(max-width:420px){#navbar .nav-brand{max-width:calc(100% - 185px)}#navbar .nav-auth-actions{gap:4px}#navbar .nav-auth-actions .nav-auth-login:not(.icf-public-notification-bell),#navbar .nav-auth-actions .nav-auth-signup{padding-left:7px;padding-right:7px;font-size:10px}}
