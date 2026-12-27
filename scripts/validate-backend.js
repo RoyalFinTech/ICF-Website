@@ -187,3 +187,6 @@ if (!memberAdminSource.includes("/api/admin/members/:memberId/notifications/retr
 }
 if (!memberUiSource.includes("api('/member/notifications')") ||
     !memberUiSource.includes('markMemberNotificationRead')) throw new Error('Member profile must display notifications and support marking them read.');
+const publicBellSource = fs.readFileSync(path.join(__dirname, '..', 'js/app.js'), 'utf8');
+if (!publicBellSource.includes('privateSessionToken=null') ||
+    !publicBellSource.includes('if(token!==privateSessionToken){privateSessionToken=token;privateRecords=[];privateLoadError=false;paint()}')) throw new Error('The public notification bell must clear cached private messages whenever the signed-in member session changes.');
