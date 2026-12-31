@@ -88,55 +88,157 @@ module.exports = function registerAdminRoutes(app, deps) {
   // submissions; read state is stored per signed-in administrator in app_records.
   app.get('/api/admin/notifications', requireStorage, requireAdmin, async function(req,res) {
     try {
-      const userId=String(req.identity.user.id||'');
-      // Set a per-admin baseline on first visit; existing submissions should not
-      // arrive as a flood of unread notifications when this feature is introduced.
+      const userId=String(req.identity.user.id||''),role=String(req.identity.admin.role||'');
       const read=await db().from('app_records').select('data').eq('collection','adminNotificationReads').eq('record_id',userId).maybeSingle();
       if(read.error)throw read.error;
       const readData=read.data&&read.data.data||{};
-      const baselineAt=readData.baselineAt||new Date().toISOString();
+      const baselineAt=readData.baselineAt||new Date(Date.now()-24*60*60*1000).toISOString();
       const readIds=new Set(Array.isArray(readData.readIds)?readData.readIds:[]);
       if(!readData.baselineAt){
         const savedBaseline=await db().from('app_records').upsert({collection:'adminNotificationReads',record_id:userId,data:{readIds:Array.from(readIds),baselineAt:baselineAt},updated_at:new Date().toISOString()},{onConflict:'collection,record_id'});
         if(savedBaseline.error)throw savedBaseline.error;
       }
       const sources=[
-        {collection:'contactMessages',type:'message',label:'New contact message',section:'messages',roles:['super_admin']},
-        {collection:'prayers',type:'prayer',label:'New prayer request',section:'prayers',roles:['super_admin','senior_pastor','junior_pastor']},
-        {collection:'baptisms',type:'baptism',label:'New baptism booking',section:'baptisms',roles:['super_admin','senior_pastor','junior_pastor']},
-        {collection:'members',type:'member',label:'New member registration',section:'members',roles:['super_admin','senior_pastor','junior_pastor']}
+        {collection:'contactMessages',type:'message',title:'New message from the public website',section:'messages',roles:['super_admin']},
+        {collection:'prayers',type:'prayer',title:'New prayer request received',section:'prayers',roles:['super_admin','senior_pastor','junior_pastor']},
+        {collection:'baptisms',type:'baptism',title:'New baptism request received',section:'baptisms',roles:['super_admin','senior_pastor','junior_pastor']},
+        {collection:'members',type:'member',title:'New member registration received',section:'members',roles:['super_admin','senior_pastor','junior_pastor']},
+        {collection:'announcements',type:'announcement',title:'Public announcement created',section:'announcements',roles:['super_admin','senior_pastor','media_admin']},
+        {collection:'media',type:'media',title:'New item added to the media gallery',section:'media',roles:['super_admin','media_admin']},
+        {collection:'events',type:'event',title:'New church event added',section:'events',roles:['super_admin','senior_pastor','junior_pastor']},
+        {collection:'sermons',type:'sermon',title:'New sermon added',section:'sermons',roles:['super_admin','senior_pastor','media_admin']}
       ];
-      const role=String(req.identity.admin.role||'');
-      const available=sources.filter(s=>s.roles.includes(role));
-      const rows=await Promise.all(available.map(async s=>{
-        const r=await db().from('app_records').select('record_id,data,created_at').eq('collection',s.collection).gt('created_at',baselineAt).order('created_at',{ascending:false}).limit(100);
-        if(r.error)throw r.error;
-        return (r.data||[]).map(row=>{
-          const d=row.data||{};
-          return {id:s.type+':'+String(row.record_id),sourceId:String(row.record_id),type:s.type,title:s.label,
-            message:String(d.subject||d.message||d.request||d.testimony||d.name||d.fullName||d.requesterName||'').replace(/\s+/g,' ').trim().slice(0,180),
-            createdAt:d.createdAt||row.created_at||null,section:s.section};
+      const available=sources.filter(item=>item.roles.includes(role));
+      const rows=await Promise.all(available.map(async source=>{
+        const result=await db().from('app_records').select('record_id,data,created_at').eq('collection',source.collection).gt('created_at',baselineAt).order('created_at',{ascending:false}).limit(100);
+        if(result.error)throw result.error;
+        return (result.data||[]).map(row=>{
+          const d=row.data||{},name=String(d.name||d.fullName||d.requesterName||d.memberName||'').trim();
+          let detail='';
+          if(source.type==='message')detail='From '+(name||d.email||'a website visitor')+(d.subject?' · Subject: '+String(d.subject):'')+(d.message?' — '+String(d.message):'');
+          else if(source.type==='prayer')detail=(d.anonymous?'An anonymous visitor':(name||'A visitor'))+' submitted a prayer request'+(d.request?': '+String(d.request):'.')+' Please review it and update its prayer status when appropriate.';
+          else if(source.type==='baptism')detail=(name||'A visitor')+' submitted a baptism booking'+(d.preferredDate?' for '+String(d.preferredDate):'')+'. Review the request and follow up with the person.';
+          else if(source.type==='member')detail=(name||'A new applicant')+' submitted a membership application. Review the details and update the membership status when ready.';
+          else if(source.type==='announcement')detail='“'+String(d.title||'Untitled announcement')+'”'+(d.published===false?' was saved as a draft.':' was added to the public announcements list.');
+          else if(source.type==='event')detail='“'+String(d.title||'Untitled event')+'” was added to the church events list'+(d.date?' for '+String(d.date):'')+(d.location?' at '+String(d.location):'')+'. Review the event details.';
+          else if(source.type==='sermon')detail='“'+String(d.title||'Untitled sermon')+'”'+(d.published===false?' was saved as a draft.':' was added to the sermon library.')+(d.preacher?' Preacher: '+String(d.preacher)+'.':'');
+          else detail=String(d.title||d.alt||d.description||'A new gallery item was uploaded.')+' Review the item in Media Gallery.';
+          return {id:source.type+':'+String(row.record_id),sourceId:String(row.record_id),type:source.type,title:source.title,message:detail.replace(/\s+/g,' ').trim().slice(0,320),actorName:String(d.createdBy||d.updatedBy||'').slice(0,120),createdAt:d.createdAt||row.created_at||null,section:source.section};
         });
       }));
-      const notifications=rows.flat().sort((a,b)=>String(b.createdAt||'').localeCompare(String(a.createdAt||''))).slice(0,200)
-        .map(n=>Object.assign({},n,{read:readIds.has(n.id)}));
+      const audit=await db().from('admin_audit_logs').select('id,actor_name,actor_role,action,resource_type,resource_id,details,created_at').gt('created_at',baselineAt).order('created_at',{ascending:false}).limit(100);
+      if(audit.error)throw audit.error;
+      const actionText={
+        'member.approved':'A member account was approved.',
+        'member.suspended':'A member account was suspended.',
+        'member.updated':'A member profile or membership record was updated.',
+        'member.notification.sent':'A private message was saved to a member’s ICF inbox.',
+        'member.deleted':'A member record was deleted.',
+        'media.uploaded':'A new media file was uploaded.',
+        'administrator.access.granted':'Administrator access was granted.',
+        'administrator.access.revoked':'Administrator access was removed.',
+        'giving.payment_settings.updated':'Church giving settings were updated.',
+        'broadcast.session.started':'A worship broadcast was started.',
+        'broadcast.session.ended':'A worship broadcast was ended.',
+        'broadcast.recording.started':'A broadcast recording was started.',
+        'broadcast.recording.stopped':'A broadcast recording was stopped.',
+        'broadcast.overlay.updated':'The live broadcast display was updated.',
+        'worship.hymn.created':'A hymn was added to the worship library.',
+        'worship.hymn.deleted':'A hymn was removed from the worship library.',
+        'broadcast.configuration.updated':'Worship broadcast settings were updated.'
+      };
+      const auditItems=(audit.data||[]).filter(row=>{
+        const action=String(row.action||''),resource=String(row.resource_type||''),details=row.details||{};
+        if(action==='church_record.updated'&&['announcements','media','events','sermons'].includes(String(details.collection||resource)))return false;
+        if(['super_admin'].includes(role))return true;
+        if(action==='member.notification.sent')return ['super_admin','senior_pastor'].includes(role);
+        if(action.indexOf('member.')===0)return ['senior_pastor','junior_pastor'].includes(role);
+        if(action==='media.uploaded')return role==='media_admin';
+        if(action.indexOf('broadcast.')===0||action.indexOf('worship.hymn.')===0)return ['media_admin','worship_admin'].includes(role);
+        if(resource==='announcements'||details.collection==='announcements')return ['senior_pastor','media_admin'].includes(role);
+        return false;
+      }).map(row=>{
+        const action=String(row.action||'admin.action'),details=row.details||{},actor=String(row.actor_name||'An ICF administrator');
+        let section='dashboard';
+        if(action==='member.notification.sent')section='communications';
+        else if(action.indexOf('member.')===0)section='members';
+        else if(action==='media.uploaded')section='media';
+        else if(action.indexOf('broadcast.')===0||action.indexOf('worship.hymn.')===0)section='livestream';
+        else if(String(row.resource_type||'')==='announcements'||details.collection==='announcements')section='announcements';
+        const label=actionText[action]||'An administrator made a change to the church website.';
+        const who=String(details.memberName||details.title||details.resourceName||'').trim();
+        return {id:'admin:'+String(row.id),sourceId:String(row.resource_id||''),type:'admin',title:label,message:who?label+' Related item: '+who:label,actorName:actor,createdAt:row.created_at||null,section:section};
+      });
+      const notifications=rows.flat().concat(auditItems).sort((a,b)=>String(b.createdAt||'').localeCompare(String(a.createdAt||''))).slice(0,200).map(item=>Object.assign({},item,{read:readIds.has(item.id)}));
       res.set('Cache-Control','no-store, private');
-      res.json({notifications,unreadCount:notifications.filter(n=>!n.read).length});
+      res.json({notifications:notifications,unreadCount:notifications.filter(item=>!item.read).length});
     } catch(error) {
       console.error('Admin notifications read failed:',error.message);
-      fail(res,503,'Could not load notifications.');
+      fail(res,503,'Could not load notifications. Please refresh and try again.');
     }
   });
+  // Private member messages are stored only in the authenticated member's inbox.
+  app.get('/api/admin/member-notifications', requireStorage, requireAdmin, requireAdminPermission('manage_member_notifications'), async function(req,res) {
+    try {
+      const result=await db().from('app_records').select('record_id,data,created_at') .eq('collection','memberNotifications').eq('data->>type','direct_message').order('created_at',{ascending:false}).limit(100);
+      if(result.error)throw result.error;
+      const memberIds=Array.from(new Set((result.data||[]).map(row=>String((row.data||{}).memberId||'')).filter(Boolean)));
+      const profiles=await Promise.all(memberIds.map(async id=>{
+        const found=await db().from('app_records').select('data').eq('collection','members').eq('record_id',id).maybeSingle();
+        if(found.error)throw found.error;
+        const m=found.data&&found.data.data||{};
+        return [id,{name:String(m.name||m.fullName||'ICF Member').slice(0,120),email:String(m.email||'').slice(0,180)}];
+      }));
+      const lookup=new Map(profiles);
+      const notifications=(result.data||[]).map(row=>{
+        const d=row.data||{},member=lookup.get(String(d.memberId||''))||{};
+        return {id:String(row.record_id),memberId:String(d.memberId||''),memberName:member.name||'ICF Member',memberEmail:member.email||'',title:String(d.title||'Member update').slice(0,120),message:String(d.message||'').slice(0,1200),actorName:String(d.actorName||'ICF Administrator').slice(0,120),createdAt:d.createdAt||row.created_at||null,read:d.read===true,readAt:d.readAt||null};
+      });
+      res.set('Cache-Control','no-store, private');
+      res.json({notifications:notifications});
+    } catch(error) {
+      console.error('Private member message history failed:',error.message);
+      fail(res,503,'Could not load private member message history.');
+    }
+  });
+  app.post('/api/admin/member-notifications', requireStorage, requireAdmin, requireAdminPermission('manage_member_notifications'), async function(req,res) {
+    try {
+      const body=req.body||{},memberId=String(body.memberId||'').trim(),title=String(body.title||'').trim(),message=String(body.message||'').trim(),requestId=String(body.requestId||'').trim();
+      if(!/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(requestId))return fail(res,400,'This message request is invalid. Please refresh the form and try again.');
+      if(!memberId||memberId.length>150)return fail(res,400,'Choose the member who should receive this message.');
+      if(title.length<3||title.length>120)return fail(res,400,'Enter a clear subject between 3 and 120 characters.');
+      if(message.length<10||message.length>1200)return fail(res,400,'Write a message between 10 and 1,200 characters so the member understands the update.');
+      const found=await db().from('app_records').select('data').eq('collection','members').eq('record_id',memberId).maybeSingle();
+      if(found.error)throw found.error;
+      const member=found.data&&found.data.data;
+      if(!member)return fail(res,404,'The selected member could not be found. Refresh the member list and try again.');
+      if(!member.authUserId)return fail(res,409,'This member does not yet have a linked sign-in account, so a private inbox message cannot be delivered.');
+      const noticeId=requestId,createdAt=new Date().toISOString(),ownerId=String(member.id||memberId);
+      const existing=await db().from('app_records').select('data').eq('collection','memberNotifications').eq('record_id',noticeId).maybeSingle();
+      if(existing.error)throw existing.error;
+      if(existing.data&&existing.data.data){const prior=existing.data.data;if(String(prior.memberId)!==ownerId||prior.type!=='direct_message'||String(prior.title)!==title||String(prior.message)!==message)return fail(res,409,'This message request ID has already been used for different content. Refresh the form and try again.');res.set('Cache-Control','no-store, private');return res.status(200).json({saved:true,duplicate:true,notification:{id:noticeId,memberId:ownerId,memberName:String(member.name||member.fullName||'ICF Member').slice(0,120),title:title,createdAt:prior.createdAt||null},delivery:{memberInbox:'saved',email:'not_sent',push:'not_configured'}});}
+      const notice={id:noticeId,memberId:ownerId,type:'direct_message',title:title,message:message,actorName:String(req.identity.admin.display_name||req.identity.user.email||'ICF Administrator').slice(0,120),createdAt:createdAt,read:false,channel:'member_inbox'};
+      const saved=await db().from('app_records').insert({collection:'memberNotifications',record_id:noticeId,data:notice,updated_at:createdAt}).select('record_id').single();
+      if(saved.error){if(saved.error.code==='23505'){const retry=await db().from('app_records').select('data').eq('collection','memberNotifications').eq('record_id',noticeId).maybeSingle();const prior=retry.data&&retry.data.data;if(prior&&String(prior.memberId)===ownerId&&prior.type==='direct_message'&&String(prior.title)===title&&String(prior.message)===message){res.set('Cache-Control','no-store, private');return res.status(200).json({saved:true,duplicate:true,notification:{id:noticeId,memberId:ownerId,memberName:String(member.name||member.fullName||'ICF Member').slice(0,120),title:title,createdAt:prior.createdAt||null},delivery:{memberInbox:'saved',email:'not_sent',push:'not_configured'}});}}throw saved.error;}
+      res.set('Cache-Control','no-store, private');
+      res.status(201).json({saved:true,notification:{id:noticeId,memberId:notice.memberId,memberName:String(member.name||member.fullName||'ICF Member').slice(0,120),title:title,createdAt:createdAt},delivery:{memberInbox:'saved',email:'not_sent',push:'not_configured'}});
+    } catch(error) {
+      console.error('Private member message send failed:',error.message);
+      fail(res,503,'The private message could not be saved. Nothing has been confirmed as sent; please retry.');
+    }
+  });
+
   app.post('/api/admin/notifications/read', requireStorage, requireAdmin, async function(req,res) {
     try {
       const userId=String(req.identity.user.id||''), id=String((req.body||{}).id||'').slice(0,220);
-      if(!id||! /^(message|prayer|baptism|member):[A-Za-z0-9_-]{1,180}$/.test(id))return fail(res,400,'Invalid notification.');
+      if(!id||! /^(message|prayer|baptism|member|announcement|media|event|sermon|admin):[A-Za-z0-9_-]{1,180}$/.test(id))return fail(res,400,'Invalid notification.');
       const current=await db().from('app_records').select('data').eq('collection','adminNotificationReads').eq('record_id',userId).maybeSingle();
       if(current.error)throw current.error;
       const ids=new Set(Array.isArray(current.data&&current.data.data&&current.data.data.readIds)?current.data.data.readIds:[]);
       ids.add(id);
       const saved=await db().from('app_records').upsert({collection:'adminNotificationReads',record_id:userId,data:{readIds:Array.from(ids).slice(-2000),baselineAt:(current.data&&current.data.data&&current.data.data.baselineAt)||new Date().toISOString()},updated_at:new Date().toISOString()},{onConflict:'collection,record_id'});
       if(saved.error)throw saved.error;
+      res.set('Cache-Control','no-store, private');
       res.json({read:true,id:id});
     } catch(error) {
       console.error('Admin notification update failed:',error.message);
@@ -146,6 +248,7 @@ module.exports = function registerAdminRoutes(app, deps) {
 
   app.get('/api/admin/records', requireStorage, requireAdmin, async function (req,res) {
     try {
+      res.set('Cache-Control','no-store, private');
       const data = {};
       const allowedCollections = COLLECTIONS.filter(function (collection) { return canAccessCollection(req.identity.admin.role,collection,'read'); });
       const entries = await Promise.all(allowedCollections.map(async function (collection) {
@@ -161,7 +264,7 @@ module.exports = function registerAdminRoutes(app, deps) {
   app.get('/api/admin/records/:collection', requireStorage, requireAdmin, async function (req,res) {
     if (!validCollection(req.params.collection)) return fail(res,404,'Unknown record collection.');
     if (!canAccessCollection(req.identity.admin.role,req.params.collection,'read')) return fail(res,403,'Your administrator role cannot view this section.');
-    try { res.json(await readCollection(req.params.collection)); }
+    try { res.set('Cache-Control','no-store, private'); res.json(await readCollection(req.params.collection)); }
     catch (error) { console.error('Collection read failed:',error.message); fail(res,503,'Could not load records.'); }
   });
 
@@ -173,11 +276,39 @@ module.exports = function registerAdminRoutes(app, deps) {
     try{
       const record=normalizeRecord(req.body);
       if(record.id!==recordId)return fail(res,400,'Record ID does not match the URL.');
+      if(collection==='members'){
+        const atomic=await db().rpc('admin_update_member_with_notification',{
+          p_member_id:recordId,
+          p_member_data:record,
+          p_actor_name:String(req.identity.admin.display_name||req.identity.user.email||'ICF Administrator').slice(0,120)
+        });
+        if(atomic.error)throw atomic.error;
+        const result=atomic.data||{};
+        res.set('Cache-Control','no-store, private');
+        return res.json({record:result.record,memberNotificationCreated:result.memberNotificationCreated===true});
+      }
       const saved=await db().from('app_records').upsert({collection:collection,record_id:recordId,data:record,updated_at:new Date().toISOString()},{onConflict:'collection,record_id'}).select('data').single();
       if(saved.error)throw saved.error;
-      res.json({record:saved.data.data});
+      res.json({record:saved.data.data,memberNotificationCreated:false});
     }catch(error){console.error('Record save failed:',error.message);fail(res,503,'Could not save this record. Please retry.');}
   });
+  app.post('/api/admin/members/:memberId/notifications/retry', requireStorage, requireAdmin, async function(req,res) {
+    const memberId=String(req.params.memberId||'');
+    if(!memberId||memberId.length>150)return fail(res,400,'Invalid member ID.');
+    if(!canAccessCollection(req.identity.admin.role,'members','write'))return fail(res,403,'Your administrator role cannot manage members.');
+    try{
+      const delivered=await db().rpc('admin_deliver_pending_member_notification',{p_member_id:memberId});
+      if(delivered.error)throw delivered.error;
+      const result=delivered.data||{};
+      if(result.found===false)return fail(res,404,'Member not found.');
+      res.set('Cache-Control','no-store, private');
+      res.json({delivered:result.delivered===true,pending:result.pending===true,member:result.member||null});
+    }catch(error){
+      console.error('Member notification retry failed:',error.message);
+      fail(res,503,'The member notification is still pending. Please retry.');
+    }
+  });
+
   app.delete('/api/admin/records/:collection/:recordId', requireStorage, requireAdmin, async function (req,res) {
     const collection=req.params.collection, recordId=String(req.params.recordId||'');
     if(!validCollection(collection))return fail(res,404,'Unknown record collection.');

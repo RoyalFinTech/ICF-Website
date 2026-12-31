@@ -134,15 +134,17 @@
         });
       });
     }).catch(function (error) {
-      // Restore the last server-confirmed snapshot so failed writes do not remain
-      // looking successful in the local admin UI.
-      var restore = Array.isArray(persisted[collection])
-        ? Promise.resolve(persisted[collection])
-        : request('/admin/records/' + encodeURIComponent(collection),{method:'GET'},45000).catch(function () { return null; });
-      return restore.then(function (records) {
+      // A member record may have saved with a pending notification intent even
+      // when notification delivery returned an error. Re-read the server so
+      // the admin can see and retry that pending delivery.
+      return request('/admin/records/' + encodeURIComponent(collection),{method:'GET'},45000).catch(function () { return null; }).then(function (records) {
         if (Array.isArray(records)) {
           persisted[collection] = cloneRecords(records);
           originalSet(collection,cloneRecords(records));
+          refreshViews(true);
+        } else if (Array.isArray(persisted[collection])) {
+          originalSet(collection,cloneRecords(persisted[collection]));
+          refreshViews(true);
         }
         notifyError(error);
         showErrorCard('Changes not saved',error.message || 'Please refresh and try again.');
@@ -268,6 +270,7 @@
       throw error;
     });
   }
+  window.ICFAdminReload = loadAdmin;
 
   window.doAdminLogin = function () {
     var email = (document.getElementById('admin-email-input') || {value:''}).value.trim();
@@ -307,6 +310,7 @@
     localStorage.setItem('icf_member_token_expires_at',String(result.expires_at||''));
     if(result.refresh_token)localStorage.setItem('icf_member_refresh_token',result.refresh_token);
     localStorage.setItem('icf_member_user',JSON.stringify(result.user || {}));
+    window.dispatchEvent(new Event('icf:member-session-updated'));
     var pass=document.getElementById('login-pass');if(pass)pass.value='';
     if (typeof toast === 'function') toast('Welcome back','Your ICF member account is ready.','success');
     if (typeof navigate === 'function') navigate('member-profile');
@@ -319,6 +323,7 @@
 };
 window.doMemberLogout = function () {
   ['icf_member_token','icf_member_token_expires_at','icf_member_refresh_token','icf_member_user'].forEach(function(key){localStorage.removeItem(key);});
+  window.dispatchEvent(new Event('icf:member-session-updated'));
   if(typeof toast==='function')toast('Signed out','You have safely signed out of your member account.','success');
   if(typeof navigate==='function')navigate('login');
 };

@@ -1265,7 +1265,7 @@ function adminLogout(){
 
 /* ── Admin Portal ── */
 let adminSection='dashboard';
-const ADMIN_SECTION_ACCESS={dashboard:['super_admin','senior_pastor','junior_pastor','media_admin','worship_admin'],members:['super_admin','senior_pastor','junior_pastor'],prayers:['super_admin','senior_pastor','junior_pastor'],baptisms:['super_admin','senior_pastor','junior_pastor'],events:['super_admin','senior_pastor','junior_pastor'],sermons:['super_admin','senior_pastor','media_admin'],announcements:['super_admin','senior_pastor','media_admin'],media:['super_admin','media_admin'],livestream:['super_admin','media_admin','worship_admin'],administrators:['super_admin'],messages:['super_admin'],nationality:['super_admin'],language:['super_admin'],'theme-slider':['super_admin'],newsletter:['super_admin'],analytics:['super_admin'],settings:['super_admin'],giving:['super_admin']};
+const ADMIN_SECTION_ACCESS={dashboard:['super_admin','senior_pastor','junior_pastor','media_admin','worship_admin'],members:['super_admin','senior_pastor','junior_pastor'],prayers:['super_admin','senior_pastor','junior_pastor'],baptisms:['super_admin','senior_pastor','junior_pastor'],events:['super_admin','senior_pastor','junior_pastor'],sermons:['super_admin','senior_pastor','media_admin'],announcements:['super_admin','senior_pastor','media_admin'],media:['super_admin','media_admin'],livestream:['super_admin','media_admin','worship_admin'],administrators:['super_admin'],messages:['super_admin'],nationality:['super_admin'],language:['super_admin'],'theme-slider':['super_admin'],newsletter:['super_admin'],analytics:['super_admin'],settings:['super_admin'],giving:['super_admin'],communications:['super_admin','senior_pastor']};
 function adminCanOpenSection(section){const u=JSON.parse(_store.getItem('icf_admin_user')||'{}');return (ADMIN_SECTION_ACCESS[section]||[]).includes(String(u.role||''));}
 let icfAdminNotifications=[];
 let icfNotificationPoll=null;
@@ -1280,21 +1280,28 @@ async function refreshIcfNotifications(){
     if(badge){badge.textContent=count>99?'99+':String(count);badge.style.display=count?'inline-block':'none';}
     const list=document.getElementById('icf-notification-list');
     if(list&&document.getElementById('icf-notification-panel')?.style.display!=='none')renderIcfNotificationList();
-  }catch(error){console.warn('ICF notifications could not refresh:',error.message||error);}
+  }catch(error){
+    console.warn('ICF notifications could not refresh:',error.message||error);
+    const panel=document.getElementById('icf-notification-panel'),list=document.getElementById('icf-notification-list');
+    if(panel&&list&&panel.style.display!=='none')list.innerHTML='<div class="text-sm text-dim" role="alert" style="padding:14px 4px">Notifications could not be refreshed. Check your connection and try again.</div>';
+  }
 }
 function renderIcfNotificationList(){
   const list=document.getElementById('icf-notification-list');if(!list)return;
   if(!icfAdminNotifications.length){list.innerHTML='<div class="text-sm text-dim" style="padding:14px 4px">You are all caught up. New website messages and requests will appear here.</div>';return;}
   list.innerHTML=icfAdminNotifications.map(function(n){
     const unread=!n.read;
-    return '<button type="button" onclick="openIcfNotification(\''+icfNotificationEscape(n.id)+'\')" style="display:block;width:100%;text-align:left;padding:11px 9px;border:0;border-radius:9px;background:'+(unread?'rgba(212,175,55,.10)':'transparent')+';color:inherit;cursor:pointer;margin-bottom:5px"><span style="display:flex;align-items:center;gap:8px"><strong style="font-size:13px">'+icfNotificationEscape(n.title)+'</strong>'+(unread?'<span style="width:7px;height:7px;border-radius:50%;background:#d4af37;flex:0 0 7px"></span>':'')+'</span><span style="display:block;font-size:12px;opacity:.75;margin-top:4px">'+icfNotificationEscape(n.message||'Open to review')+'</span><span style="display:block;font-size:10px;opacity:.55;margin-top:4px">'+icfNotificationEscape(n.createdAt||'')+'</span></button>';
+    const date=n.createdAt?new Date(n.createdAt).toLocaleString():'Date unavailable';
+    const actor=n.actorName?' · By '+n.actorName:'';
+    const destination=n.section?('Open '+n.section.replace(/-/g,' ')):'Open details';
+    return '<button type="button" onclick="openIcfNotification(\''+icfNotificationEscape(n.id)+'\')" style="display:block;width:100%;text-align:left;padding:12px 10px;border:0;border-radius:9px;background:'+(unread?'rgba(212,175,55,.10)':'transparent')+';color:inherit;cursor:pointer;margin-bottom:6px"><span style="display:flex;align-items:center;gap:8px"><strong style="font-size:13px">'+icfNotificationEscape(n.title)+'</strong>'+(unread?'<span style="width:7px;height:7px;border-radius:50%;background:#d4af37;flex:0 0 7px"></span>':'')+'</span><span style="display:block;font-size:12px;line-height:1.55;opacity:.82;margin-top:5px">'+icfNotificationEscape(n.message||'Open to review this update.')+'</span><span style="display:block;font-size:10px;opacity:.62;margin-top:5px">'+icfNotificationEscape(date+actor)+'</span><span style="display:block;font-size:10px;color:var(--gold);margin-top:5px">'+icfNotificationEscape(destination)+' →</span></button>';
   }).join('');
 }
 function toggleIcfNotificationPanel(){
   const panel=document.getElementById('icf-notification-panel'),bell=document.getElementById('icf-notification-bell');if(!panel)return;
   const opening=panel.style.display==='none';panel.style.display=opening?'block':'none';
   if(bell)bell.setAttribute('aria-expanded',opening?'true':'false');
-  if(opening){renderIcfNotificationList();refreshIcfNotifications();}
+  if(opening){const list=document.getElementById('icf-notification-list');if(list)list.innerHTML='<div class="text-sm text-dim" style="padding:14px 4px">Refreshing notifications…</div>';refreshIcfNotifications();}
 }
 async function openIcfNotification(id){
   const item=icfAdminNotifications.find(n=>n.id===id);if(!item)return;
@@ -1304,8 +1311,8 @@ async function openIcfNotification(id){
   }
   const panel=document.getElementById('icf-notification-panel');if(panel)panel.style.display='none';
   const bell=document.getElementById('icf-notification-bell');if(bell)bell.setAttribute('aria-expanded','false');
-  const sections={message:'messages',prayer:'prayers',baptism:'baptisms',member:'members'};
-  const section=sections[item.type];if(section)setAdminSection(section);
+  const sections={message:'messages',prayer:'prayers',baptism:'baptisms',member:'members',announcement:'announcements',media:'media',event:'events',sermon:'sermons'};
+  const section=sections[item.type]||item.section;if(section&&adminCanOpenSection(section))setAdminSection(section);
   refreshIcfNotifications();
 }
 function initIcfNotifications(){
@@ -1331,6 +1338,7 @@ function renderAdminSection(s){
     case 'sermons':c.innerHTML=adminSermonsHTML();break;
     case 'media':c.innerHTML=adminMediaHTML();break;
     case 'announcements':c.innerHTML=adminAnnouncementsHTML();break;
+    case 'communications':c.innerHTML=adminCommunicationsHTML();if(window.loadMemberMessageHistory)window.loadMemberMessageHistory();break;
     case 'theme-slider':c.innerHTML=icfThemeSettingsHTML();break;
     case 'newsletter':c.innerHTML=adminNewsletterHTML();break;
     case 'livestream':c.innerHTML=adminLivestreamHTML();if(window.initIcfWorshipStudio)window.initIcfWorshipStudio();break;
@@ -1391,7 +1399,7 @@ function adminMembersHTML(){
       '<button class="btn btn-sm btn-outline" style="margin-top:6px" onclick="saveMemberChurchRoles(\''+adminEscapeHtml(m.id)+'\')">Save roles</button>'+
       (!directoryAllowed?'<div class="text-xs text-dim">Member consent is required before public display.</div>':'')+'</td>'+
       '<td class="text-dim text-sm">'+fmtDate(m.joinedAt)+'</td>'+
-      '<td><button class="btn btn-sm btn-danger" onclick="deleteRecord(\'members\',\''+adminEscapeHtml(m.id)+'\')">Delete</button></td>'+
+      '<td>'+(m.memberNotificationPending?'<div class="text-xs" style="color:var(--amber);margin-bottom:5px">Membership notice pending</div><button class="btn btn-sm btn-outline" onclick="retryMemberNotification(\''+adminEscapeHtml(m.id)+'\')">Retry notice</button>':'')+'<button class="btn btn-sm btn-danger" onclick="deleteRecord(\'members\',\''+adminEscapeHtml(m.id)+'\')">Delete</button></td>'+
     '</tr>';
   }).join('');
   return '<div>'+
@@ -1498,6 +1506,14 @@ function adminCSHTML(s){return adminSettingsHTMLFull();}
 async function updatePrayerStatus(id,s){const a=DB.get('prayers',[]),i=a.find(p=>p.id===id);if(i){i.status=s;const result=await DB.set('prayers',a);if(result&&result.ok===false)return;toast('Status updated','','success')}}
 async function updateBaptismStatus(id,s){const a=DB.get('baptisms',[]),i=a.find(b=>b.id===id);if(i){i.status=s;const result=await DB.set('baptisms',a);if(result&&result.ok===false)return;toast('Status updated','','success')}}
 async function updateMemberStatus(id,s){const a=DB.get('members',[]),i=a.find(m=>m.id===id);if(i){i.status=s;const result=await DB.set('members',a);if(result&&result.ok===false)return;toast('Member status updated','','success')}}
+async function retryMemberNotification(id){
+  if(!window.ICFAdminRequest){toast('Retry unavailable','The secure admin service is not ready. Refresh and try again.','error');return;}
+  try{
+    const result=await window.ICFAdminRequest('/admin/members/'+encodeURIComponent(id)+'/notifications/retry',{method:'POST',body:{}},45000);
+    if(window.ICFAdminReload)await window.ICFAdminReload();
+    toast(result.delivered?'Member notification delivered':'No pending notification','The member record has been refreshed from the server.','success');
+  }catch(error){toast('Notification still pending',error.message||'Please retry.','error');}
+}
 function filterMembersTable(s){
   const t=document.getElementById('members-table');if(!t)return;
   t.querySelectorAll('tbody tr').forEach(r=>{
@@ -1668,32 +1684,34 @@ document.addEventListener('DOMContentLoaded',()=>{
 (function(){
   'use strict';
   var bellId='icf-public-notification-bell',panelId='icf-public-notification-panel',listId='icf-public-notification-list',countId='icf-public-notification-count';
-  var storageKey='icf_public_updates_seen_v1',known=[],ready=false;
+  var storageKey='icf_public_updates_seen_v1',privateRecords=[],privateLoadError=false,privateSessionToken=null,privateLoadVersion=0;
   function readSeen(){try{return JSON.parse(localStorage.getItem(storageKey)||'[]')}catch(_){return[]}}
-  function records(){var a=DB.get('announcements',[]),m=DB.get('media',[]);return (Array.isArray(a)?a:[]).filter(function(x){return x&&x.id}).map(function(x){return{id:'announcement:'+x.id,type:'announcement',title:x.title||'Church announcement',date:x.createdAt||'',summary:x.content||'',page:'announcements'}}).concat((Array.isArray(m)?m:[]).filter(function(x){return x&&x.id&&x.url}).map(function(x){return{id:'media:'+x.id,type:'media',title:x.title||'New church media',date:x.createdAt||'',summary:x.description||x.category||'New media has been shared by ICF',page:'gallery'}})).sort(function(a,b){return String(b.date).localeCompare(String(a.date))}).slice(0,30)}
+  function records(){var a=DB.get('announcements',[]),m=DB.get('media',[]),now=Date.now();var publicItems=(Array.isArray(a)?a:[]).filter(function(x){var start=x&&x.publishAt?new Date(x.publishAt).getTime():0,end=x&&x.expiry?new Date(String(x.expiry).slice(0,10)+'T23:59:59').getTime():0;return x&&x.id&&x.published!==false&&(!start||start<=now)&&(!end||end>=now)}).map(function(x){return{id:'announcement:'+x.id,type:'announcement',title:x.title||'Church announcement',date:x.createdAt||'',summary:x.content||'An update has been shared by ICF Gambia.',page:'announcements'}}).concat((Array.isArray(m)?m:[]).filter(function(x){return x&&x.id&&x.url&&String(x.visibility||'public').toLowerCase()!=='private'}).map(function(x){return{id:'media:'+x.id,type:'media',title:x.title||'New church media',date:x.createdAt||'',summary:x.description||x.category||'New media has been shared by ICF Gambia.',page:'gallery'}}));return publicItems.concat(privateRecords).sort(function(a,b){return String(b.date||'').localeCompare(String(a.date||''))}).slice(0,40)}
+  function loadPrivate(){var token=localStorage.getItem('icf_member_token')||'',version=++privateLoadVersion;if(token!==privateSessionToken){privateSessionToken=token;privateRecords=[];privateLoadError=false;paint()}if(!token){privateRecords=[];privateLoadError=false;paint();return Promise.resolve()}return fetch('/api/member/notifications',{headers:{Authorization:'Bearer '+token},cache:'no-store'}).then(function(r){if(!r.ok)throw new Error('Private inbox unavailable');return r.json()}).then(function(data){if(version!==privateLoadVersion||token!==privateSessionToken||token!==(localStorage.getItem('icf_member_token')||''))return;privateRecords=(Array.isArray(data.notifications)?data.notifications:[]).map(function(n){return{id:'member:'+n.id,serverId:n.id,type:'member',title:n.title||'Private ICF message',date:n.createdAt||'',summary:n.message||'You have a private update from ICF Gambia.',actorName:n.actorName||'ICF Gambia Administration',page:'member-profile',read:n.read===true}});privateLoadError=false;paint()}).catch(function(){if(version!==privateLoadVersion||token!==privateSessionToken||token!==(localStorage.getItem('icf_member_token')||''))return;privateLoadError=true;paint()})}
   function escapeText(v){return String(v==null?'':v).replace(/[&<>"']/g,function(c){return{'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]})}
   function paint(){
     var bell=document.getElementById(bellId),badge=document.getElementById(countId),list=document.getElementById(listId);if(!bell||!badge||!list)return;
-    var items=records(),seen=readSeen(),unread=items.filter(function(x){return seen.indexOf(x.id)<0});
-    badge.textContent=unread.length>9?'9+':String(unread.length);badge.style.display=unread.length?'inline-flex':'none';
+    var items=records(),seen=readSeen(),unread=items.filter(function(x){return x.type==='member'?!x.read:seen.indexOf(x.id)<0});
+    badge.textContent=unread.length>9?'9+':String(unread.length);badge.style.display=unread.length?'inline-flex':'none';bell.setAttribute('aria-label',unread.length?'Church notifications, '+unread.length+' unread':'Church notifications');bell.title=unread.length?unread.length+' unread church updates':'Church notifications';
     if(!items.length){list.innerHTML='<p class="icf-public-updates-empty">There are no new public updates yet.</p>';return}
-    list.innerHTML=items.slice(0,12).map(function(x){return '<button type="button" class="icf-public-update-item" data-update-page="'+x.page+'" data-update-id="'+escapeText(x.id)+'"><strong>'+escapeText(x.title)+'</strong><span>'+escapeText(x.summary).slice(0,150)+'</span><small>'+(x.type==='announcement'?'📢 Announcement':'📷 Media update')+(x.date?' · '+escapeText(x.date):'')+'</small></button>'}).join('');
+    list.innerHTML=(privateLoadError?'<p class="icf-public-updates-empty" role="status">Your private inbox could not be refreshed. Previously loaded messages are still shown; please try again shortly.</p>':'')+items.slice(0,12).map(function(x){return '<button type="button" class="icf-public-update-item" data-update-page="'+x.page+'" data-update-type="'+x.type+'" data-update-id="'+escapeText(x.id)+'"><strong>'+escapeText(x.title)+'</strong><span>'+escapeText(x.summary).slice(0,150)+'</span><small>'+(x.type==='announcement'?'📢 Public announcement':(x.type==='media'?'📷 Public gallery update':'🔒 Private message · '+escapeText(x.actorName||'ICF Gambia Administration')))+(x.date?' · '+escapeText(new Date(x.date).toLocaleString()):'')+'</small><small>Open to read the full update →</small></button>'}).join('');
   }
   function toggle(){
     var panel=document.getElementById(panelId),bell=document.getElementById(bellId);if(!panel||!bell)return;
     var opening=panel.hidden;panel.hidden=!opening;bell.setAttribute('aria-expanded',opening?'true':'false');
-    if(opening){var items=records();try{localStorage.setItem(storageKey,JSON.stringify(items.map(function(x){return x.id})))}catch(_){}paint()}
+    if(opening){paint();loadPrivate()}
   }
   document.addEventListener('click',function(e){
     var bell=e.target.closest('#'+bellId);if(bell){toggle();return}
     if(e.target.closest('#icf-public-notification-close')){var p=document.getElementById(panelId);if(p)p.hidden=true;var b=document.getElementById(bellId);if(b)b.setAttribute('aria-expanded','false');return}
-    var item=e.target.closest('.icf-public-update-item');if(item){var p=document.getElementById(panelId);if(p)p.hidden=true;var b=document.getElementById(bellId);if(b)b.setAttribute('aria-expanded','false');if(typeof navigate==='function')navigate(item.dataset.updatePage);return}
+    var item=e.target.closest('.icf-public-update-item');if(item){var updateType=item.dataset.updateType||'',updateId=item.dataset.updateId||'';if(updateType==='member'){var token=localStorage.getItem('icf_member_token')||'';fetch('/api/member/notifications/read',{method:'POST',headers:{'Content-Type':'application/json',Authorization:'Bearer '+token},body:JSON.stringify({id:updateId.replace(/^member:/,'')})}).then(function(r){if(!r.ok)throw new Error('Could not update read status')}).then(function(){privateRecords=privateRecords.map(function(x){return x.id===updateId?Object.assign({},x,{read:true}):x});paint()}).catch(function(){if(typeof toast==='function')toast('Message still unread','Open your member profile to review this private message.','info')})}else{var seen=readSeen();if(seen.indexOf(updateId)<0){seen.push(updateId);try{localStorage.setItem(storageKey,JSON.stringify(seen.slice(-300)))}catch(_){}}paint()}var p=document.getElementById(panelId);if(p)p.hidden=true;var b=document.getElementById(bellId);if(b)b.setAttribute('aria-expanded','false');if(typeof navigate==='function')navigate(item.dataset.updatePage);return}
     var panel=document.getElementById(panelId);if(panel&&!panel.hidden&&!panel.contains(e.target)){panel.hidden=true;var b=document.getElementById(bellId);if(b)b.setAttribute('aria-expanded','false')}
   });
-  function refresh(){var now=records().map(function(x){return x.id});if(!ready){try{localStorage.setItem(storageKey,JSON.stringify(now))}catch(_){}ready=true}paint()}
+  function refresh(){paint();loadPrivate()}
   window.addEventListener('icf:data-ready',refresh);
+  window.addEventListener('icf:member-session-updated',loadPrivate);
   window.addEventListener('icf:page-changed',paint);
-  document.addEventListener('visibilitychange',function(){if(!document.hidden)paint()});
-  window.setInterval(paint,60000);
+  document.addEventListener('visibilitychange',function(){if(!document.hidden){paint();loadPrivate()}});
+  window.setInterval(function(){paint();loadPrivate()},60000);
   if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',paint,{once:true});else paint();
 })();

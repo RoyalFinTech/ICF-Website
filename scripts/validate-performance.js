@@ -21,6 +21,21 @@ if (!siteCss.includes('/* Mobile admin navigation:') || !siteCss.includes('overf
 
 
 const homePage = fs.readFileSync(path.join(ROOT, 'views/pages/home.html'), 'utf8');
+const publicNavigation = fs.readFileSync(path.join(ROOT, 'views/layout/navigation.html'), 'utf8');
+if (!publicNavigation.includes('id="icf-public-notification-bell"') ||
+    !publicNavigation.includes('id="icf-public-notification-panel"') ||
+    !siteCss.includes('#navbar .icf-public-notification-bell') ||
+    !siteCss.includes('display:inline-flex!important')) {
+  throw new Error('The public-site notification bell must be visible in the top navigation on desktop and mobile.');
+}
+if (!homePage.includes('class="icf-community-stats"') ||
+    !homePage.includes('stat-art') ||
+    (homePage.match(/class="module-emoji module-art"/g) || []).length < 8 ||
+    !siteCss.includes('.icf-community-stats') ||
+    !siteCss.includes('#page-home .module-art')) {
+  throw new Error('The homepage must use the premium SVG community statistics and ministry artwork.');
+}
+
 if (!homePage.includes('Join Us for Worship') || !homePage.includes('Worship Service')) {
   throw new Error('Homepage worship schedule markup is missing.');
 }
@@ -141,7 +156,7 @@ if (!adminModules.includes('window.exportChurchRecords')) {
 const adminModuleSource = fs.readFileSync(path.join(ROOT, 'js/admin-modules.js'), 'utf8');
 if (!adminModuleSource.includes("status:'draft',savedAt:new Date().toISOString()") ||
     !adminModuleSource.includes('No email was sent. Connect an approved email delivery provider') ||
-    !adminModuleSource.includes('Draft History')) {
+    !adminModuleSource.includes('Saved drafts') || !adminModuleSource.includes('Email Drafts — not sent')) {
   throw new Error('Email administration must not claim delivery when no provider is configured.');
 }
 if (!adminModuleSource.includes("themeMode:'dark'")) {

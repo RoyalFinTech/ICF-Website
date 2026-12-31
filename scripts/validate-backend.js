@@ -18,24 +18,35 @@ const base = { fail:function(){}, requireStorage:middleware, canAccessCollection
 registerAuthRoutes(app, Object.assign({},base,{loginLimit:middleware,publicLimit:middleware,authClient:function(){},db:function(){},insertRecord:function(){},crypto:crypto}));
 registerPublicRoutes(app, Object.assign({},base,{PUBLIC_COLLECTIONS:[],readCollection:function(){},PUBLIC_SUBMISSIONS:new Set(),publicLimit:middleware,publicRecord:function(){},insertRecord:function(){},authClient:function(){},db:function(){},multer:fakeMulter,crypto:crypto,PUBLIC_BUCKET:'public-test'}));
 registerAdminRoutes(app, Object.assign({},base,{requireAdmin:middleware,requireAdminPermission:function(){return middleware;},COLLECTIONS:[],readCollection:function(){},validCollection:function(){return true;},replaceCollection:function(){},multer:fakeMulter,MAX_UPLOAD_BYTES:15*1024*1024,path:path,crypto:crypto,PUBLIC_BUCKET:'public-test',PRIVATE_BUCKET:'private-test',db:function(){},canAccessCollection:canAccessCollection}));
-const required=['GET /api/public/auth-config','POST /api/auth/password-reset-request','POST /api/auth/password-reset-complete','POST /api/auth/resend-confirmation','POST /api/auth/login','POST /api/auth/member-login','POST /api/public/member-signup','GET /api/public-directory','GET /api/member/profile','PUT /api/member/profile','POST /api/member/avatar','GET /api/public-directory','GET /api/member/profile','PUT /api/member/profile','POST /api/member/avatar','GET /api/public-data','POST /api/public/:collection','GET /api/admin/notifications','POST /api/admin/notifications/read','GET /api/admin/records','GET /api/admin/records/:collection','PUT /api/admin/records/:collection','PUT /api/admin/records/:collection/:recordId','DELETE /api/admin/records/:collection/:recordId','POST /api/admin/uploads','GET /api/admin/broadcast/config','GET /api/admin/broadcast/hymns','POST /api/admin/broadcast/hymns','DELETE /api/admin/broadcast/hymns/:id','GET /api/admin/broadcast/sessions','POST /api/admin/broadcast/sessions','GET /api/admin/broadcast/recording-readiness','GET /api/admin/broadcast/sessions/:id/phone-presentation','POST /api/admin/broadcast/sessions/:id/token','POST /api/admin/broadcast/sessions/:id/start','PATCH /api/admin/broadcast/sessions/:id/overlay','POST /api/admin/broadcast/sessions/:id/end','PATCH /api/admin/broadcast/sessions/:id/recording','GET /api/admin/broadcast/sessions/:id/recordings','POST /api/admin/broadcast/sessions/:id/recording/start','POST /api/admin/broadcast/sessions/:id/recording/stop','GET /api/admin/broadcast/recordings','GET /api/admin/broadcast/recordings/:recordingId/download','GET /api/public/live','POST /api/public/live/token','GET /api/public/giving-settings','GET /api/admin/giving-settings','PUT /api/admin/giving-settings'];
+const required=['GET /api/public/auth-config','POST /api/auth/password-reset-request','POST /api/auth/password-reset-complete','POST /api/auth/resend-confirmation','POST /api/auth/login','POST /api/auth/member-login','POST /api/public/member-signup','GET /api/public-directory','GET /api/member/profile','PUT /api/member/profile','POST /api/member/avatar','GET /api/public-directory','GET /api/member/profile','PUT /api/member/profile','POST /api/member/avatar','GET /api/public-data','POST /api/public/:collection','GET /api/admin/notifications','POST /api/admin/notifications/read','GET /api/admin/member-notifications','POST /api/admin/member-notifications','GET /api/admin/records','GET /api/admin/records/:collection','PUT /api/admin/records/:collection','PUT /api/admin/records/:collection/:recordId','DELETE /api/admin/records/:collection/:recordId','POST /api/admin/uploads','GET /api/admin/broadcast/config','GET /api/admin/broadcast/hymns','POST /api/admin/broadcast/hymns','DELETE /api/admin/broadcast/hymns/:id','GET /api/admin/broadcast/sessions','POST /api/admin/broadcast/sessions','GET /api/admin/broadcast/recording-readiness','GET /api/admin/broadcast/sessions/:id/phone-presentation','POST /api/admin/broadcast/sessions/:id/token','POST /api/admin/broadcast/sessions/:id/start','PATCH /api/admin/broadcast/sessions/:id/overlay','POST /api/admin/broadcast/sessions/:id/end','PATCH /api/admin/broadcast/sessions/:id/recording','GET /api/admin/broadcast/sessions/:id/recordings','POST /api/admin/broadcast/sessions/:id/recording/start','POST /api/admin/broadcast/sessions/:id/recording/stop','GET /api/admin/broadcast/recordings','GET /api/admin/broadcast/recordings/:recordingId/download','GET /api/public/live','POST /api/public/live/token','GET /api/public/giving-settings','GET /api/admin/giving-settings','PUT /api/admin/giving-settings'];
 for (const route of required) if (!seen.includes(route)) throw new Error('Backend route not registered: ' + route);
 
 const adminRouteSource = fs.readFileSync(path.join(__dirname, '..', 'routes/admin.js'), 'utf8');
 const notificationUiSource = fs.readFileSync(path.join(__dirname, '..', 'js/app.js'), 'utf8');
 const notificationPortalSource = fs.readFileSync(path.join(__dirname, '..', 'views/pages/admin-portal.html'), 'utf8');
+if (!notificationUiSource.includes('Notifications could not be refreshed') ||
+     !notificationUiSource.includes('Refreshing notifications…') ||
+     !notificationUiSource.includes('seen.push(updateId)') || !notificationUiSource.includes("updateType==='member'") ||
+     notificationUiSource.includes('localStorage.setItem(storageKey,JSON.stringify(items.map(function(x){return x.id})))')) throw new Error('Notification bells must show refresh errors and mark public updates read individually, not on opening.');
 if (!notificationPortalSource.includes('id="icf-notification-bell"') ||
     !notificationPortalSource.includes('id="icf-notification-count"') ||
     !notificationUiSource.includes("ICFAdminRequest('/admin/notifications'") ||
     !notificationUiSource.includes("ICFAdminRequest('/admin/notifications/read'") ||
     !notificationUiSource.includes('setInterval(refreshIcfNotifications,30000)') ||
     !notificationUiSource.includes("badge.style.display=count?'inline-block':'none'")) throw new Error('Admin notification bell must poll, show unread counts, list notifications and persist read state.');
-if (!notificationUiSource.includes("sections={message:'messages',prayer:'prayers',baptism:'baptisms',member:'members'}")) throw new Error('Opening an admin notification must navigate to the corresponding administration section.');
+if (!notificationUiSource.includes("sections={message:'messages',prayer:'prayers',baptism:'baptisms',member:'members',announcement:'announcements',media:'media',event:'events',sermon:'sermons'}") || !notificationUiSource.includes('const actor=n.actorName')) throw new Error('Opening an admin notification must navigate to its section and explain who performed the action.');
+if (!adminRouteSource.includes("requireAdminPermission('manage_member_notifications')") || !adminRouteSource.includes("collection:'memberNotifications'") || !adminRouteSource.includes('This member does not yet have a linked sign-in account') || !adminRouteSource.includes('Nothing has been confirmed as sent')) throw new Error('Private member messaging must be permission-gated, account-linked, and report delivery honestly.');
+if (!adminRouteSource.includes('New item added to the media gallery') || !adminRouteSource.includes('New prayer request received') || !adminRouteSource.includes('Public announcement created') || !adminRouteSource.includes('New church event added') || !adminRouteSource.includes('New sermon added') || !adminRouteSource.includes('admin_audit_logs')) throw new Error('Admin notification feed must cover church requests, announcements, media, and administrator activity.');
+const commsUiSource = fs.readFileSync(path.join(__dirname, '..', 'js/admin-modules.js'), 'utf8');
+if (!commsUiSource.includes('Communications Centre') || !commsUiSource.includes('saveCommunicationsAnnouncement') || !commsUiSource.includes('sendCommunicationsMemberMessage') || !commsUiSource.includes('pendingMemberMessageRequestId') || !adminRouteSource.includes('requestId') || !adminRouteSource.includes('saved:true,duplicate:true') || !commsUiSource.includes('This is an in-app message only. It does not send email or SMS.')) throw new Error('Admin communications centre must support clear public announcements and retry-safe private member inbox messages without implying email or SMS delivery.');
+if (!notificationUiSource.includes("fetch('/api/member/notifications'") || !notificationUiSource.includes("fetch('/api/member/notifications/read'") || !notificationUiSource.includes("icf:member-session-updated")) throw new Error('Public notification bell must include the signed-in member inbox and refresh after session changes.');
+const publicAnnouncementsSource = fs.readFileSync(path.join(__dirname, '..', 'routes/public.js'), 'utf8');
+if (!publicAnnouncementsSource.includes('item.published!==false') || !publicAnnouncementsSource.includes('publishAt<=now')) throw new Error('Draft and future-scheduled announcements must not be exposed to public visitors.');
 
 if (!adminRouteSource.includes("callLiveKitEgress('ListEgress'") || !adminRouteSource.includes('HeadObjectCommand') || !adminRouteSource.includes("status:'completed'")) throw new Error('Cloud recording completion must be confirmed by LiveKit and verified in private storage.');
 if (adminRouteSource.includes("if(!file)throw new Error('LiveKit completed without reporting an MP4 file result.')")) throw new Error('Cloud recording must verify the Backblaze object even when LiveKit omits optional file metadata.');
 const serverSource = fs.readFileSync(path.join(__dirname, '..', 'server.js'), 'utf8');
-const auditEvents = ['broadcast.session.started','broadcast.session.ended','broadcast.recording.started','broadcast.recording.stopped','broadcast.overlay.updated','worship.hymn.created','worship.hymn.deleted'];
+const auditEvents = ['broadcast.session.started','broadcast.session.ended','broadcast.recording.started','broadcast.recording.stopped','broadcast.overlay.updated','member.notification.sent','worship.hymn.created','worship.hymn.deleted'];
 if (!auditEvents.every(function (event) { return serverSource.includes(event); })) throw new Error('Broadcast, recording, overlay, and worship mutations must have distinct audit event types.');
 
 if (!serverSource.includes("app.use('/api/admin', function (req, res, next)") ||
@@ -98,7 +109,7 @@ if (!publicAuthSource.includes('Never publish private-bucket assets') || !public
 if (publicAuthSource.includes("let signedObjectUrl = parsed.pathname") || !publicAuthSource.includes("let signedObjectUrl = false;") || !publicAuthSource.includes("catch (_) { signedObjectUrl = true; }")) throw new Error('Signed media URL detection must safely parse each URL and fail closed.');
 if (!fs.readFileSync(path.join(__dirname, '..', 'js/admin-modules.js'), 'utf8').includes('storageBucket:uploadedAsset&&uploadedAsset.bucket')) throw new Error('Admin media uploads must persist their storage bucket and object path metadata.');
 if (!publicAuthSource.includes('item.published === true') || !publicAuthSource.includes("project(item,['id','category','title','preacher','date','description','videoUrl','audioUrl','pdfUrl','published'])")) throw new Error('Only explicitly published sermons and their public fields may be returned.');
-if (!publicAuthSource.includes("project(item,['id','priority','title','createdAt','expiry','content'])") || !publicAuthSource.includes("project(theme,['enabled','heroEnabled','posterOnly','theme','month','verse','description','ticker','slide1','slide2','slide3'])")) throw new Error('Public announcements and theme settings must use explicit field allowlists.');
+if (!publicAuthSource.includes("project(item,['id','priority','title','createdAt','publishAt','expiry','content','published','category'])") || !publicAuthSource.includes("project(theme,['enabled','heroEnabled','posterOnly','theme','month','verse','description','ticker','slide1','slide2','slide3'])")) throw new Error('Public announcements and theme settings must use explicit field allowlists.');
 if (!publicAuthSource.includes("['youtube.com','www.youtube.com','youtu.be','www.youtu.be']") || !publicAuthSource.includes("return { id:item.id, active:item.active === true, youtubeUrl:youtubeUrl")) throw new Error('Public livestream data must expose only validated viewer-safe fields.');
 if (!adminRouteSource.includes('PRIVATE_BUCKET, normalizeRecord, db') || !serverSource.includes('normalizeRecord: normalizeRecord')) throw new Error('Admin record updates must receive the server record normalizer.');
 if (!adminBroadcastSource.includes("app.get('/api/admin/broadcast/sessions/:id/phone-presentation',requireStorage,requireAdmin") ||
@@ -141,3 +152,44 @@ if (!givingAdminSource.includes('saveIcfGivingSettings(false)') ||
     !givingAdminSource.includes('unpublishIcfGivingSettings') ||
     !givingAdminSource.includes("ICFAdminRequest('/admin/giving-settings'") ||
     !givingAppSource.includes("giving:['super_admin']")) throw new Error('Giving finance controls must provide private draft, explicit publication and Super Admin-only navigation.');
+
+
+const adminNotificationSource = fs.readFileSync(path.join(__dirname, '..', 'routes/admin.js'), 'utf8');
+if (!adminNotificationSource.includes('Date.now()-24*60*60*1000') || !adminNotificationSource.includes("app.get('/api/admin/notifications'")) throw new Error('First-time admin notification views must include recent submissions rather than suppressing them at the first visit.');
+
+const memberNotificationSource = fs.readFileSync(path.join(__dirname, '..', 'routes/public.js'), 'utf8');
+const memberAdminSource = fs.readFileSync(path.join(__dirname, '..', 'routes/admin.js'), 'utf8');
+const memberUiSource = fs.readFileSync(path.join(__dirname, '..', 'js/member-directory.js'), 'utf8');
+const memberAdminUiSource = fs.readFileSync(path.join(__dirname, '..', 'js/app.js'), 'utf8');
+const memberSchemaSource = fs.readFileSync(path.join(__dirname, '..', 'supabase/schema.sql'), 'utf8');
+const memberSchemaMigration = fs.readFileSync(path.join(__dirname, '..', 'supabase/migrations/20261226120000_allow_private_member_notifications.sql'), 'utf8');
+const collectionDeclaration = (serverSource.split('const COLLECTIONS = [')[1] || '').split('];')[0];
+if (!memberSchemaSource.includes("'memberNotifications'") || !memberSchemaMigration.includes("'memberNotifications'")) throw new Error('The database schema and migration must allow private member notification records.');
+if (collectionDeclaration.includes('memberNotifications')) throw new Error('Private member notifications must not be exposed through general administrator collection reads.');
+if (!memberNotificationSource.includes("app.get('/api/member/notifications'") ||
+    !memberNotificationSource.includes("app.post('/api/member/notifications/read'") ||
+    !memberNotificationSource.includes("authClient().auth.getUser(token)")) throw new Error('Member notification endpoints must authenticate the Supabase user.');
+if (!memberNotificationSource.includes("eq('data->>memberId',String(identity.member.id))") ||
+    !memberNotificationSource.includes("String(data.memberId)!==String(identity.member.id)")) throw new Error('Member notifications must be isolated to the authenticated member.');
+const atomicMemberMigration = fs.readFileSync(path.join(__dirname, '..', 'supabase/migrations/20261226130000_atomic_member_notifications.sql'), 'utf8');
+if (!memberAdminSource.includes("rpc('admin_update_member_with_notification'") ||
+    !memberAdminSource.includes("rpc('admin_deliver_pending_member_notification'") ||
+    !atomicMemberMigration.includes('for update') ||
+    !atomicMemberMigration.includes('admin_update_member_with_notification') ||
+    !atomicMemberMigration.includes('admin_deliver_pending_member_notification') ||
+    !atomicMemberMigration.includes('on conflict (collection,record_id) do nothing') ||
+    !atomicMemberMigration.includes('revoke all on function')) throw new Error('Member status changes and pending notification retries must be serialized and idempotent in PostgreSQL.');
+if (!memberAdminSource.includes("/api/admin/members/:memberId/notifications/retry") ||
+    !memberAdminUiSource.includes("Retry notice") ||
+    !memberAdminUiSource.includes("retryMemberNotification") ||
+    !fs.readFileSync(path.join(__dirname, '..', 'js/api-bridge.js'), 'utf8').includes("Re-read the server")) {
+  throw new Error('Pending member notifications must be visible, retryable and reconciled against the server after a failed save.');
+}
+if (!memberUiSource.includes("api('/member/notifications')") ||
+    !memberUiSource.includes('markMemberNotificationRead')) throw new Error('Member profile must display notifications and support marking them read.');
+const publicBellSource = fs.readFileSync(path.join(__dirname, '..', 'js/app.js'), 'utf8');
+if (!publicBellSource.includes('privateSessionToken=null') ||
+    !publicBellSource.includes('if(token!==privateSessionToken){privateSessionToken=token;privateRecords=[];privateLoadError=false;paint()}')) throw new Error('The public notification bell must clear cached private messages whenever the signed-in member session changes.');
+if (!publicBellSource.includes('privateLoadVersion=0') ||
+    !publicBellSource.includes('version!==privateLoadVersion||token!==privateSessionToken') ||
+    !publicBellSource.includes("token!==(localStorage.getItem('icf_member_token')||'')")) throw new Error('Late private inbox responses must be discarded after a member session changes.');
